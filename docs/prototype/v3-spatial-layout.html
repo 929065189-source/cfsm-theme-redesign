@@ -1,0 +1,2281 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-lang-style="apple-glass" data-theme="dark" data-fx="high" data-view="bento">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CF-Server-Monitor V3 · 空间布局与三大标杆设计语言高保真原型</title>
+  <style>
+    /* ==========================================================================
+       CF-Server-Monitor V3 High-Fidelity Spatial Prototype (Zero External CDN)
+       3 Benchmark Languages:
+         1. apple-glass      (Apple HIG Liquid Glass · Asymmetric Bento · 24px Concentric)
+         2. claude-editorial (Anthropic Claude Warm Parchment/Charcoal · Region Chapters · 60-30-10)
+         3. google-m3e       (Google Material 3 Expressive · 5-Level Tonal · 28px Morphing · Monet Seed)
+       Hard Rules:
+         - 5-tier M3 breakpoints: <600 / 600-839 / 840-1199 / 1200-1599 / >=1600
+         - Strict 4px/8px spatial modulus & concentric radii (Inner = Outer - Gap)
+         - Zero clip-path sharp corners
+         - Strict typography floor: ALL visible text >= 12px
+         - Apple layering rule: Liquid Glass ONLY on floating nav / drawers / modals
+       ========================================================================== */
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+      --font-serif: Georgia, "Songti SC", "Noto Serif SC", "STSong", serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      /* Spatial Modulus (4px / 8px) */
+      --page-pad: 32px;
+      --grid-gap: 24px;
+      --card-pad: 24px;
+      --inner-gap: 12px;
+
+      /* Concentric Radii defaults (Apple Glass: 24 / 12 / 999) */
+      --r-outer: 24px;
+      --r-inner: 12px;
+      --r-pill: 999px;
+
+      /* Spring Physics */
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-m3-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+      /* Semantic Status */
+      --ok: #30d158;
+      --warn: #ff9f0a;
+      --danger: #ff453a;
+      --info: #0a84ff;
+    }
+
+    /* ==================== 1. APPLE LIQUID GLASS (Default) ==================== */
+    html[data-lang-style="apple-glass"][data-theme="dark"] {
+      --bg-canvas: #0b0d12;
+      --surface-1: #12151e;
+      --surface-2: #171b26;
+      --surface-3: #1e2433;
+      --surface-4: #252c3d;
+      --glass-bg: rgba(22, 26, 36, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --card-rim: rgba(255, 255, 255, 0.16);
+      --hairline: rgba(255, 255, 255, 0.08);
+      --text-1: #f5f7fa;
+      --text-2: #a5b0c2;
+      --text-3: #7d899e;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --ao-shadow: 0 2px 4px rgba(0, 0, 0, 0.28), 0 12px 28px -8px rgba(0, 0, 0, 0.48), 0 24px 48px -16px rgba(0, 0, 0, 0.38);
+      --ao-shadow-hover: 0 4px 10px rgba(0, 0, 0, 0.34), 0 20px 40px -10px rgba(0, 0, 0, 0.56);
+      --r-outer: 24px;
+      --r-inner: 12px;
+      --heading-font: var(--font-sans);
+    }
+
+    html[data-lang-style="apple-glass"][data-theme="light"] {
+      --bg-canvas: #f2f4f8;
+      --surface-1: #ffffff;
+      --surface-2: #f8f9fc;
+      --surface-3: #eef1f7;
+      --surface-4: #e4e8f0;
+      --glass-bg: rgba(255, 255, 255, 0.74);
+      --glass-border: rgba(15, 23, 42, 0.10);
+      --card-border: rgba(15, 23, 42, 0.07);
+      --card-rim: rgba(255, 255, 255, 0.92);
+      --hairline: rgba(15, 23, 42, 0.08);
+      --text-1: #0f172a;
+      --text-2: #475569;
+      --text-3: #64748b;
+      --accent: #0071e3;
+      --accent-soft: rgba(0, 113, 227, 0.10);
+      --ao-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -10px rgba(15, 23, 42, 0.10), 0 20px 40px -18px rgba(15, 23, 42, 0.08);
+      --ao-shadow-hover: 0 4px 10px rgba(15, 23, 42, 0.06), 0 18px 36px -12px rgba(15, 23, 42, 0.14);
+      --r-outer: 24px;
+      --r-inner: 12px;
+      --heading-font: var(--font-sans);
+      --ok: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+
+    /* ==================== 2. ANTHROPIC CLAUDE EDITORIAL ==================== */
+    html[data-lang-style="claude-editorial"][data-theme="light"] {
+      --bg-canvas: #f5f4ed;
+      --surface-1: #faf9f5;
+      --surface-2: #f0eee6;
+      --surface-3: #e8e6dc;
+      --surface-4: #dfddd2;
+      --glass-bg: rgba(250, 249, 245, 0.86);
+      --glass-border: #e0ddd2;
+      --card-border: #e8e6dc;
+      --card-rim: rgba(255, 255, 255, 0.7);
+      --hairline: #e8e6dc;
+      --text-1: #1a1918;
+      --text-2: #525049;
+      --text-3: #78756c;
+      --accent: #c96442;
+      --accent-soft: rgba(201, 100, 66, 0.11);
+      --ao-shadow: 0 1px 2px rgba(26, 25, 24, 0.04), 0 6px 18px -10px rgba(26, 25, 24, 0.08);
+      --ao-shadow-hover: 0 4px 12px -4px rgba(26, 25, 24, 0.10);
+      --r-outer: 16px;
+      --r-inner: 8px;
+      --heading-font: var(--font-serif);
+      --ok: #4d7c5d;
+      --warn: #b46d24;
+      --danger: #b84233;
+    }
+
+    html[data-lang-style="claude-editorial"][data-theme="dark"] {
+      --bg-canvas: #141413;
+      --surface-1: #1c1c1a;
+      --surface-2: #242320;
+      --surface-3: #2d2c28;
+      --surface-4: #383631;
+      --glass-bg: rgba(28, 28, 26, 0.84);
+      --glass-border: rgba(232, 230, 220, 0.12);
+      --card-border: rgba(232, 230, 220, 0.10);
+      --card-rim: rgba(250, 249, 245, 0.08);
+      --hairline: rgba(232, 230, 220, 0.10);
+      --text-1: #f5f4ed;
+      --text-2: #b5b2a6;
+      --text-3: #8c897e;
+      --accent: #d97757;
+      --accent-soft: rgba(217, 119, 87, 0.15);
+      --ao-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 12px 24px -10px rgba(0, 0, 0, 0.45);
+      --ao-shadow-hover: 0 6px 20px -6px rgba(0, 0, 0, 0.55);
+      --r-outer: 16px;
+      --r-inner: 8px;
+      --heading-font: var(--font-serif);
+      --ok: #6da37d;
+      --warn: #d89b48;
+      --danger: #e06354;
+    }
+
+    /* ==================== 3. GOOGLE MATERIAL 3 EXPRESSIVE ==================== */
+    html[data-lang-style="google-m3e"][data-theme="dark"] {
+      --bg-canvas: #111318;
+      --surface-1: #191c24;
+      --surface-2: #212530;
+      --surface-3: #282d3b;
+      --surface-4: #32384a;
+      --glass-bg: rgba(25, 28, 36, 0.82);
+      --glass-border: rgba(180, 200, 255, 0.12);
+      --card-border: transparent;
+      --card-rim: transparent;
+      --hairline: rgba(203, 213, 225, 0.08);
+      --text-1: #e6eaf5;
+      --text-2: #aeb6c8;
+      --text-3: #848da1;
+      --accent: #a8c7fa;
+      --accent-soft: rgba(168, 199, 250, 0.16);
+      --ao-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.42);
+      --ao-shadow-hover: 0 14px 32px -10px rgba(0, 0, 0, 0.58);
+      --r-outer: 28px;
+      --r-inner: 16px;
+      --heading-font: var(--font-sans);
+    }
+
+    html[data-lang-style="google-m3e"][data-theme="light"] {
+      --bg-canvas: #f4f6fc;
+      --surface-1: #eaeff9;
+      --surface-2: #e0e7f5;
+      --surface-3: #d6e0f2;
+      --surface-4: #c8d6ee;
+      --glass-bg: rgba(244, 246, 252, 0.84);
+      --glass-border: rgba(30, 58, 138, 0.08);
+      --card-border: transparent;
+      --card-rim: transparent;
+      --hairline: rgba(30, 58, 138, 0.08);
+      --text-1: #181c26;
+      --text-2: #444b5c;
+      --text-3: #646c80;
+      --accent: #1a56db;
+      --accent-soft: rgba(26, 86, 219, 0.12);
+      --ao-shadow: 0 2px 10px -4px rgba(24, 28, 38, 0.08);
+      --ao-shadow-hover: 0 12px 28px -8px rgba(24, 28, 38, 0.14);
+      --r-outer: 28px;
+      --r-inner: 16px;
+      --heading-font: var(--font-sans);
+      --ok: #15803d;
+      --warn: #b45309;
+      --danger: #b91c1c;
+    }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg-canvas);
+      color: var(--text-1);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      transition: background-color 0.35s var(--ease-spring), color 0.3s ease;
+    }
+
+    /* Layer 0: Restrained Ambient Fluid Light Mist Canvas */
+    #atmosphereCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.75;
+      transition: opacity 0.4s ease;
+    }
+    html[data-fx="minimal"] #atmosphereCanvas {
+      opacity: 0;
+    }
+
+    /* ==================== Layer 3: Floating Liquid Glass Nav Island ==================== */
+    .nav-shell {
+      position: sticky;
+      top: 16px;
+      z-index: 50;
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 0 var(--page-pad);
+    }
+
+    .nav-island {
+      height: 56px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 16px;
+      padding: 0 16px 0 20px;
+      border-radius: var(--r-pill);
+      background: var(--glass-bg);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--ao-shadow), inset 0 1px 0 var(--card-rim);
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-family: var(--heading-font);
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--r-pill);
+      background: var(--surface-3);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.22);
+      animation: livePulse 2.4s ease-in-out infinite;
+    }
+    .live-dot.paused {
+      background: var(--text-3);
+      box-shadow: none;
+      animation: none;
+    }
+
+    @keyframes livePulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.22); opacity: 0.72; }
+    }
+
+    .nav-center {
+      display: flex;
+      justify-content: center;
+    }
+
+    .view-capsule {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--r-pill);
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
+    }
+
+    .view-btn {
+      height: 32px;
+      padding: 0 14px;
+      border: none;
+      border-radius: var(--r-pill);
+      background: transparent;
+      color: var(--text-2);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.22s var(--ease-spring), color 0.2s ease, transform 0.2s var(--ease-m3-bounce);
+    }
+    .view-btn:hover { color: var(--text-1); }
+    .view-btn.active {
+      background: var(--surface-1);
+      color: var(--text-1);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .nav-action {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: var(--surface-2);
+      color: var(--text-1);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: transform 0.22s var(--ease-m3-bounce), background 0.2s ease, border-color 0.2s ease;
+    }
+    .nav-action:hover {
+      background: var(--surface-3);
+      transform: translateY(-1px);
+    }
+    .nav-action.primary {
+      background: var(--accent-soft);
+      border-color: transparent;
+      color: var(--accent);
+    }
+
+    /* ==================== Main Spatial Container ==================== */
+    .page-wrap {
+      position: relative;
+      z-index: 2;
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 28px var(--page-pad) 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* Quick Language Bar (Demo convenience, restrained editorial strip) */
+    .lang-showcase-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 20px;
+      border-radius: var(--r-outer);
+      background: var(--surface-1);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--ao-shadow), inset 0 1px 0 var(--card-rim);
+    }
+
+    .lang-showcase-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-2);
+    }
+
+    .lang-switch-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .lang-chip {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s var(--ease-m3-bounce);
+    }
+    .lang-chip:hover { color: var(--text-1); background: var(--surface-3); }
+    .lang-chip.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: transparent;
+    }
+    html[data-lang-style="google-m3e"][data-theme="dark"] .lang-chip.active {
+      color: #0b162a;
+    }
+
+    /* ==================== Layer 1: Asymmetric 62:38 Golden Ratio Hero ==================== */
+    .hero-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+      gap: var(--grid-gap);
+      align-items: stretch;
+    }
+
+    .hero-orbital {
+      position: relative;
+      min-height: 300px;
+      padding: 28px;
+      border-radius: var(--r-outer);
+      background: var(--surface-1);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--ao-shadow), inset 0 1px 0 var(--card-rim);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .orbital-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.9;
+    }
+
+    .hero-orbital-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .hero-eyebrow {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-2);
+      letter-spacing: 0.02em;
+      margin-bottom: 8px;
+    }
+
+    .hero-display-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hero-slash {
+      font-size: 26px;
+      font-weight: 500;
+      color: var(--text-3);
+      line-height: 1;
+    }
+
+    .hero-subline {
+      margin-top: 8px;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+
+    .hero-health-pill {
+      padding: 6px 14px;
+      border-radius: var(--r-pill);
+      background: var(--surface-2);
+      border: 1px solid var(--hairline);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-1);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .region-pills-row {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .region-pill {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.22s var(--ease-spring);
+    }
+    .region-pill:hover {
+      background: var(--surface-3);
+      color: var(--text-1);
+    }
+    .region-pill.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .hero-right-col {
+      display: grid;
+      grid-template-rows: 1fr 1fr;
+      gap: var(--grid-gap);
+    }
+
+    .hero-pod {
+      padding: 24px;
+      border-radius: var(--r-outer);
+      background: var(--surface-1);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--ao-shadow), inset 0 1px 0 var(--card-rim);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .pod-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pod-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-2);
+    }
+
+    .pod-meta {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-3);
+    }
+
+    .bw-dual {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .bw-track {
+      padding: 12px 14px;
+      border-radius: var(--r-inner);
+      background: var(--surface-2);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .bw-dir {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-3);
+    }
+
+    .pool-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pool-chip {
+      padding: 6px 12px;
+      border-radius: var(--r-inner);
+      background: var(--surface-2);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      font-family: var(--font-mono);
+    }
+
+    /* ==================== Fleet Toolbar ==================== */
+    .fleet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .section-title {
+      font-family: var(--heading-font);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+
+    .section-sub {
+      font-size: 13px;
+      color: var(--text-2);
+      margin-top: 4px;
+    }
+
+    .search-wrap {
+      position: relative;
+      min-width: 240px;
+      flex: 0 1 300px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 16px 0 38px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: var(--surface-1);
+      color: var(--text-1);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-3);
+      pointer-events: none;
+    }
+
+    /* ==================== Layer 2: Asymmetric Bento & Claude Chapter Layouts ==================== */
+    .fleet-bento {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--grid-gap);
+      perspective: 1200px;
+    }
+
+    /* Google M3 5-tier Breakpoint Grid */
+    @media (min-width: 1600px) {
+      .fleet-bento {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    /* Compact View */
+    html[data-view="compact"] .fleet-bento {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    html[data-view="list"] .fleet-bento {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    /* Claude Editorial Region Chapters */
+    .chapters-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 36px;
+    }
+
+    .chapter-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .chapter-title {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-1);
+    }
+
+    .chapter-num {
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 16px;
+      margin-right: 10px;
+    }
+
+    .chapter-meta {
+      font-size: 13px;
+      color: var(--text-3);
+      font-family: var(--font-mono);
+    }
+
+    .chapter-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--grid-gap);
+    }
+    @media (min-width: 1600px) {
+      .chapter-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    /* ==================== Server Card (3 Focal Layers · >=35% Breathing Room) ==================== */
+    .node-card {
+      position: relative;
+      padding: var(--card-pad);
+      border-radius: var(--r-outer);
+      background: var(--surface-1);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--ao-shadow), inset 0 1px 0 var(--card-rim);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+      cursor: pointer;
+      overflow: hidden;
+      transform: perspective(1000px) rotateX(var(--tx, 0deg)) rotateY(var(--ty, 0deg)) translateY(0);
+      transition: transform 0.34s var(--ease-spring), box-shadow 0.32s ease, border-radius 0.38s var(--ease-m3-bounce), background-color 0.3s ease;
+    }
+
+    .node-card:hover {
+      transform: perspective(1000px) rotateX(var(--tx, 0deg)) rotateY(var(--ty, 0deg)) translateY(-4px);
+      box-shadow: var(--ao-shadow-hover), inset 0 1px 0 var(--card-rim);
+    }
+
+    /* Google M3E: Zero borders, 5-level Tonal Monet Seed surface, hover shape morphing */
+    html[data-lang-style="google-m3e"] .node-card {
+      border: none;
+      background: var(--m3-card-bg, var(--surface-1));
+    }
+    html[data-lang-style="google-m3e"] .node-card:hover {
+      border-radius: 36px 18px 36px 18px;
+      transform: translateY(-5px) scale(1.008);
+      transition: transform 0.42s var(--ease-m3-bounce), border-radius 0.42s var(--ease-m3-bounce), box-shadow 0.3s ease;
+    }
+
+    /* Claude Editorial: Print-grade thin border + organic Morandi top accent */
+    html[data-lang-style="claude-editorial"] .node-card {
+      box-shadow: var(--ao-shadow);
+    }
+    html[data-lang-style="claude-editorial"] .node-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 24px;
+      right: 24px;
+      height: 2px;
+      background: var(--morandi-color, var(--accent));
+      opacity: 0.72;
+    }
+
+    /* Spotlight Wide Card (2x1 Bento Promotion) */
+    .node-card.is-spotlight {
+      grid-column: span 2;
+    }
+    html[data-view="list"] .node-card.is-spotlight {
+      grid-column: span 1;
+    }
+
+    /* Subtle Pointer Glare (Restrained, never neon) */
+    .card-glare {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.06), transparent 65%);
+      transition: opacity 0.25s ease;
+    }
+    .node-card:hover .card-glare { opacity: 1; }
+    html[data-theme="light"] .card-glare {
+      background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.45), transparent 65%);
+    }
+
+    /* Focal Layer 1: Identity Row (Max 1-2 meaningful badges) */
+    .card-id-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .card-id-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .os-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: var(--r-inner);
+      background: var(--surface-2);
+      color: var(--node-color, var(--accent));
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .node-name-wrap {
+      min-width: 0;
+    }
+
+    .node-name {
+      font-family: var(--heading-font);
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      color: var(--text-1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .node-subtitle {
+      font-size: 12px;
+      color: var(--text-3);
+      margin-top: 2px;
+      font-family: var(--font-mono);
+    }
+
+    .focus-pill {
+      padding: 5px 12px;
+      border-radius: var(--r-pill);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: var(--surface-2);
+      color: var(--text-2);
+    }
+    .focus-pill.alert {
+      background: rgba(255, 69, 58, 0.14);
+      color: var(--danger);
+      animation: alertPulse 2.4s ease-in-out infinite;
+    }
+    .focus-pill.spotlight {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    @keyframes alertPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+
+    /* Focal Layer 2: Primary Bespoke Gauge Stage */
+    .card-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
+      align-items: center;
+      padding: 18px 20px;
+      border-radius: var(--r-inner);
+      background: var(--surface-2);
+    }
+    html[data-lang-style="google-m3e"] .card-stage {
+      background: var(--m3-stage-bg, var(--surface-2));
+    }
+
+    .node-card.is-spotlight .card-stage {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      padding: 20px 24px;
+    }
+
+    .stage-primary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .primary-readout {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .primary-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-3);
+    }
+
+    .primary-meta {
+      font-size: 13px;
+      color: var(--text-2);
+      font-family: var(--font-mono);
+    }
+
+    /* 4 Upgraded DNA Gauges */
+    .gauge-box {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .turbine-pair {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .ring-gauge {
+      width: 68px;
+      height: 68px;
+      position: relative;
+    }
+    .ring-gauge svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+    .ring-track {
+      fill: none;
+      stroke: var(--surface-3);
+      stroke-width: 6;
+    }
+    .ring-fill {
+      fill: none;
+      stroke: var(--node-color, var(--accent));
+      stroke-width: 6;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.6s var(--ease-spring);
+    }
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-2);
+      font-family: var(--font-mono);
+    }
+
+    /* Archetype 2: Optical Conduit */
+    .conduit-gauge {
+      width: 148px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .conduit-line {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .conduit-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-2);
+      font-family: var(--font-mono);
+    }
+    .conduit-bar {
+      height: 8px;
+      border-radius: var(--r-pill);
+      background: var(--surface-3);
+      overflow: hidden;
+    }
+    .conduit-fill {
+      height: 100%;
+      border-radius: var(--r-pill);
+      background: var(--node-color, var(--accent));
+      transition: width 0.55s var(--ease-spring);
+    }
+
+    /* Archetype 3: Nano Matrix */
+    .nano-matrix {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 64px;
+    }
+    .nano-col {
+      display: flex;
+      flex-direction: column-reverse;
+      gap: 3px;
+      width: 14px;
+    }
+    .nano-seg {
+      height: 7px;
+      border-radius: 3px;
+      background: var(--surface-3);
+      transition: background-color 0.35s ease;
+    }
+    .nano-seg.lit {
+      background: var(--node-color, var(--accent));
+    }
+
+    /* Archetype 4: Minimalist Concentric Core */
+    .core-gauge {
+      width: 78px;
+      height: 78px;
+      position: relative;
+    }
+    .core-gauge svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    /* Spotlight Sparkline Panel */
+    .spotlight-spark {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-left: 20px;
+      border-left: 1px solid var(--hairline);
+    }
+    .spark-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+    .spark-svg {
+      width: 100%;
+      height: 58px;
+      display: block;
+    }
+
+    /* Focal Layer 3: Clean Footer Signal Bar */
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .net-pair {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      color: var(--text-2);
+    }
+
+    .quota-wrap {
+      flex: 1 1 140px;
+      max-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .quota-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-3);
+      font-family: var(--font-mono);
+    }
+
+    .quota-track {
+      height: 6px;
+      border-radius: var(--r-pill);
+      background: var(--surface-3);
+      overflow: hidden;
+    }
+
+    .quota-fill {
+      height: 100%;
+      border-radius: var(--r-pill);
+      background: var(--node-color, var(--accent));
+      transition: width 0.5s var(--ease-spring);
+    }
+
+    /* ==================== Layer 4: Zero-Jitter 0px-Error KineticNumber ==================== */
+    .kinetic-num {
+      display: inline-flex;
+      align-items: center;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1;
+      line-height: 1.2;
+      white-space: nowrap;
+      color: var(--text-1);
+    }
+
+    .kn-hero { font-size: 52px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+    .kn-pod  { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; }
+    .kn-card { font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+    .kn-unit {
+      display: inline-flex;
+      align-items: center;
+      height: 1.2em;
+      line-height: 1.2em;
+      font-size: 0.48em;
+      font-weight: 600;
+      color: var(--text-2);
+      margin-left: 4px;
+      min-height: 12px;
+    }
+    .kn-card .kn-unit, .kn-pod .kn-unit {
+      font-size: 14px;
+    }
+    .kn-hero .kn-unit {
+      font-size: 18px;
+    }
+
+    .kn-digit-window {
+      display: inline-flex;
+      justify-content: center;
+      align-items: flex-start;
+      width: 0.64em;
+      height: 1.2em;
+      line-height: 1.2em;
+      overflow: hidden;
+      position: relative;
+      vertical-align: middle;
+    }
+
+    .kn-digit-strip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex-shrink: 0;
+      width: 100%;
+      line-height: 1.2em;
+      transition: transform 0.45s var(--ease-spring);
+      will-change: transform;
+    }
+
+    .kn-digit-cell {
+      height: 1.2em;
+      line-height: 1.2em;
+      width: 100%;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .kn-static-char {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 1.2em;
+      line-height: 1.2em;
+    }
+
+    /* ==================== Layer 3: Liquid Glass Slide-Over Drawers ==================== */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: rgba(0, 0, 0, 0.36);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .glass-drawer {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      bottom: 16px;
+      width: min(440px, calc(100vw - 32px));
+      z-index: 90;
+      padding: 24px;
+      border-radius: var(--r-outer);
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.42), inset 0 1px 0 var(--card-rim);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+      transform: translateX(calc(100% + 32px));
+      transition: transform 0.36s var(--ease-spring);
+    }
+    .glass-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .drawer-title {
+      font-family: var(--heading-font);
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .icon-close {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: var(--surface-2);
+      color: var(--text-1);
+      font-size: 16px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    .drawer-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .drawer-group-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-2);
+    }
+
+    .option-card {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: var(--r-inner);
+      border: 1px solid var(--hairline);
+      background: var(--surface-1);
+      color: var(--text-1);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .option-card.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .option-card-title { font-size: 14px; font-weight: 700; }
+    .option-card-desc { font-size: 12px; color: var(--text-2); }
+
+    .seg-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .detail-kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .detail-kv {
+      padding: 12px 14px;
+      border-radius: var(--r-inner);
+      background: var(--surface-1);
+      border: 1px solid var(--hairline);
+    }
+    .detail-k { font-size: 12px; color: var(--text-3); }
+    .detail-v { font-size: 14px; font-weight: 700; font-family: var(--font-mono); margin-top: 4px; }
+
+    .detail-chart-card {
+      padding: 16px;
+      border-radius: var(--r-inner);
+      background: var(--surface-1);
+      border: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .range-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .range-pill {
+      padding: 4px 10px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--hairline);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .range-pill.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: transparent;
+    }
+
+    /* ==================== 5-Tier Google M3 Responsive Breakpoints ==================== */
+    /* Tier 3: Medium-Expanded (840-1199px) */
+    @media (max-width: 1199px) {
+      :root {
+        --page-pad: 24px;
+        --grid-gap: 20px;
+        --card-pad: 22px;
+      }
+      .hero-stage {
+        grid-template-columns: 1fr;
+      }
+      .hero-right-col {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto;
+      }
+      html[data-view="compact"] .fleet-bento {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    /* Tier 2: Medium (600-839px — CRITICAL 814px ZERO COLLISION CHECK) */
+    @media (max-width: 839px) {
+      :root {
+        --page-pad: 20px;
+        --grid-gap: 16px;
+        --card-pad: 20px;
+      }
+      .nav-island {
+        grid-template-columns: auto 1fr auto;
+        gap: 10px;
+        padding: 0 12px 0 14px;
+      }
+      .live-badge {
+        display: none;
+      }
+      .brand-title {
+        font-size: 15px;
+      }
+      .view-btn {
+        padding: 0 10px;
+        font-size: 12px;
+      }
+      .nav-action {
+        padding: 0 12px;
+        font-size: 12px;
+      }
+      .hero-right-col {
+        grid-template-columns: 1fr;
+      }
+      .fleet-bento,
+      .chapter-grid {
+        grid-template-columns: 1fr;
+      }
+      .node-card.is-spotlight {
+        grid-column: span 1;
+      }
+      .node-card.is-spotlight .card-stage {
+        grid-template-columns: 1fr;
+      }
+      .spotlight-spark {
+        padding-left: 0;
+        padding-top: 14px;
+        border-left: none;
+        border-top: 1px solid var(--hairline);
+      }
+    }
+
+    /* Tier 1: Compact Mobile (<600px — CRITICAL 360px ZERO OVERFLOW CHECK) */
+    @media (max-width: 599px) {
+      :root {
+        --page-pad: 16px;
+        --grid-gap: 16px;
+        --card-pad: 18px;
+      }
+      .nav-shell {
+        top: 10px;
+      }
+      .nav-island {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 0 10px 0 14px;
+      }
+      .nav-center {
+        display: none;
+      }
+      .brand-title {
+        font-size: 14px;
+      }
+      .nav-action {
+        height: 34px;
+        padding: 0 10px;
+        font-size: 12px;
+      }
+      .kn-hero { font-size: 40px; }
+      .kn-card { font-size: 28px; }
+      .kn-pod  { font-size: 24px; }
+      .hero-orbital {
+        padding: 20px;
+        min-height: 260px;
+      }
+      .bw-dual {
+        grid-template-columns: 1fr;
+      }
+      .stage-primary {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .search-wrap {
+        min-width: 0;
+        width: 100%;
+        flex: 1 1 100%;
+      }
+      .lang-showcase-bar {
+        padding: 12px 14px;
+      }
+      .detail-kv-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Layer 0: Native Canvas 2D Fluid Ambient Mist -->
+  <canvas id="atmosphereCanvas" data-depth-layer="0" data-raf-active="true"></canvas>
+
+  <!-- Layer 3: Floating Liquid Glass Navigation Island (56px, 3 restrained zones, right has ONLY 2 buttons) -->
+  <header class="nav-shell" data-depth-layer="3">
+    <nav class="nav-island" aria-label="主导航">
+      <div class="nav-left">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="3" fill="currentColor" />
+          </svg>
+        </span>
+        <span class="brand-title">CF Monitor</span>
+        <span class="live-badge" id="liveStatusBadge">
+          <span class="live-dot" id="liveDot"></span>
+          <span id="liveStatusText">实时推送</span>
+        </span>
+      </div>
+
+      <div class="nav-center">
+        <div class="view-capsule" role="tablist" aria-label="视图切换">
+          <button class="view-btn active" data-view-set="bento" type="button">Bento</button>
+          <button class="view-btn" data-view-set="compact" type="button">紧凑</button>
+          <button class="view-btn" data-view-set="list" type="button">列表</button>
+        </div>
+      </div>
+
+      <div class="nav-right">
+        <button class="nav-action primary" id="openThemeBtn" type="button">主题与视效</button>
+        <button class="nav-action" id="adminBtn" type="button">后台</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="page-wrap">
+    <!-- Quick Interactive Switcher for Prototype Review -->
+    <section class="lang-showcase-bar" aria-label="三大设计语言一键切换">
+      <span class="lang-showcase-label">V3 三大标杆设计语言实时切换（骨架 / 圆角 / 材质 / 字阶 / 配色全栈联动）</span>
+      <div class="lang-switch-group">
+        <button class="lang-chip active" data-lang-set="apple-glass" type="button">Apple 液态玻璃</button>
+        <button class="lang-chip" data-lang-set="claude-editorial" type="button">Claude 暖纸刊物</button>
+        <button class="lang-chip" data-lang-set="google-m3e" type="button">Google M3E 莫奈</button>
+        <button class="lang-chip" id="quickModeBtn" type="button">切换浅色</button>
+      </div>
+    </section>
+
+    <!-- Layer 1: Asymmetric 62:38 Golden Ratio Hero Stage -->
+    <section class="hero-stage" data-depth-layer="1" aria-label="全局态势总览">
+      <div class="hero-orbital">
+        <svg class="orbital-svg" viewBox="0 0 760 320" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.15" />
+              <stop offset="50%" stop-color="var(--accent)" stop-opacity="0.65" />
+              <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.15" />
+            </linearGradient>
+          </defs>
+          <!-- Subtle latitude grid -->
+          <path d="M 40 240 Q 380 180 720 240" fill="none" stroke="var(--hairline)" stroke-width="1" />
+          <path d="M 80 175 Q 380 115 680 175" fill="none" stroke="var(--hairline)" stroke-width="1" />
+          <!-- Living Route Arcs US <-> HK <-> SG -->
+          <path id="routeUsHk" d="M 180 190 Q 390 55 565 160" fill="none" stroke="url(#arcGrad)" stroke-width="2" stroke-dasharray="6 6" />
+          <path id="routeHkSg" d="M 565 160 Q 610 205 630 235" fill="none" stroke="url(#arcGrad)" stroke-width="2" stroke-dasharray="4 4" />
+          <path id="routeUsSg" d="M 180 190 Q 430 120 630 235" fill="none" stroke="url(#arcGrad)" stroke-width="1.5" opacity="0.55" />
+          <!-- Animated light particles -->
+          <circle r="3.5" fill="var(--accent)">
+            <animateMotion dur="5.2s" repeatCount="indefinite" path="M 180 190 Q 390 55 565 160" />
+          </circle>
+          <circle r="3" fill="var(--ok)">
+            <animateMotion dur="3.8s" repeatCount="indefinite" path="M 565 160 Q 610 205 630 235" />
+          </circle>
+          <!-- Hub nodes with gentle sonar -->
+          <g transform="translate(180,190)">
+            <circle r="14" fill="var(--accent)" opacity="0.12"></circle>
+            <circle r="5" fill="var(--accent)"></circle>
+          </g>
+          <g transform="translate(565,160)">
+            <circle r="14" fill="var(--ok)" opacity="0.14"></circle>
+            <circle r="5" fill="var(--ok)"></circle>
+          </g>
+          <g transform="translate(630,235)">
+            <circle r="12" fill="var(--accent)" opacity="0.12"></circle>
+            <circle r="4.5" fill="var(--accent)"></circle>
+          </g>
+        </svg>
+
+        <div class="hero-orbital-top">
+          <div>
+            <div class="hero-eyebrow">全球节点活体航线 · 在线态势</div>
+            <div class="hero-display-row" data-depth-layer="4">
+              <span id="heroOnlineNum"></span>
+              <span class="hero-slash">/ 11</span>
+            </div>
+            <div class="hero-subline" id="heroSubline">在线率 100% · 3 大地理集群 · 1 节点高丢包关注</div>
+          </div>
+          <div class="hero-health-pill">
+            <span class="live-dot" style="width:8px;height:8px"></span>
+            <span>US 6 · HK 3 · SG 2</span>
+          </div>
+        </div>
+
+        <div class="region-pills-row" id="regionPills" role="group" aria-label="按地区筛选">
+          <button class="region-pill active" data-region="ALL" type="button">全部节点 · 11</button>
+          <button class="region-pill" data-region="US" type="button">🇺🇸 美国 · 6</button>
+          <button class="region-pill" data-region="HK" type="button">🇭🇰 香港 · 3</button>
+          <button class="region-pill" data-region="SG" type="button">🇸🇬 新加坡 · 2</button>
+        </div>
+      </div>
+
+      <div class="hero-right-col">
+        <div class="hero-pod">
+          <div class="pod-head">
+            <span class="pod-label">全局实时吞吐（双轨流光）</span>
+            <span class="pod-meta" id="heroTotalBwMeta">总计 690 KB/s</span>
+          </div>
+          <div class="bw-dual" data-depth-layer="4">
+            <div class="bw-track">
+              <span class="bw-dir">↑ 实时上行</span>
+              <span id="heroUpNum"></span>
+            </div>
+            <div class="bw-track">
+              <span class="bw-dir">↓ 实时下行</span>
+              <span id="heroDownNum"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-pod">
+          <div class="pod-head">
+            <span class="pod-label">累计流量与算力池摘要</span>
+            <span class="pod-meta">30 日周期</span>
+          </div>
+          <div data-depth-layer="4">
+            <span id="heroTrafficNum"></span>
+          </div>
+          <div class="pool-chips">
+            <span class="pool-chip">24 vCPU</span>
+            <span class="pool-chip">34 GB RAM</span>
+            <span class="pool-chip">440 GB NVMe</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fleet Header & Search -->
+    <section class="fleet-header" aria-label="节点列表控制">
+      <div>
+        <h2 class="section-title" id="fleetTitle">算力集群 · 非对称 Bento 视图</h2>
+        <p class="section-sub" id="fleetSub">高丢包告警与核心节点自动升格为 2×1 Spotlight 宽幅大卡；点击任意节点展开渐进披露详情抽屉</p>
+      </div>
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input class="search-input" id="searchInput" type="search" placeholder="搜索节点、地区、编号..." aria-label="搜索节点" />
+      </div>
+    </section>
+
+    <!-- Layer 2: Device Fleet Container (Switches between Bento Grid & Claude Region Chapters) -->
+    <section id="fleetContainer" data-depth-layer="2" aria-label="服务器节点列表"></section>
+  </main>
+
+  <!-- Layer 3: Liquid Glass Backdrop & Theme Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <aside class="glass-drawer" id="themeDrawer" data-depth-layer="3" aria-label="主题与视效抽屉">
+    <div class="drawer-head">
+      <h3 class="drawer-title">主题与视效配置</h3>
+      <button class="icon-close" id="closeThemeBtn" type="button" aria-label="关闭">✕</button>
+    </div>
+
+    <div class="drawer-group">
+      <div class="drawer-group-title">三大标杆设计语言</div>
+      <button class="option-card active" data-lang-set="apple-glass" type="button">
+        <span class="option-card-title">Apple 空间液态玻璃（默认主推）</span>
+        <span class="option-card-desc">24px 同心圆角 · Tonal 哑光内容层 + 液态玻璃控制层 · 非对称 Bento + Spotlight 大卡</span>
+      </button>
+      <button class="option-card" data-lang-set="claude-editorial" type="button">
+        <span class="option-card-title">Anthropic Claude 暖纸刊物风</span>
+        <span class="option-card-desc">#f5f4ed 羊皮纸 / #141413 温炭 + 陶土红 60-30-10 · 衬线章节排版（按地区分章）</span>
+      </button>
+      <button class="option-card" data-lang-set="google-m3e" type="button">
+        <span class="option-card-title">Google Material 3 Expressive</span>
+        <span class="option-card-desc">5 级 Tonal 色阶零硬边框 · 28px 弹簧形变圆角 · 单机硬件 DNA 莫奈动态色种</span>
+      </button>
+    </div>
+
+    <div class="drawer-group">
+      <div class="drawer-group-title">色彩模式</div>
+      <div class="seg-row">
+        <button class="option-card active" data-theme-set="dark" type="button">
+          <span class="option-card-title">深色模式</span>
+          <span class="option-card-desc">低眩光暗室遥测</span>
+        </button>
+        <button class="option-card" data-theme-set="light" type="button">
+          <span class="option-card-title">浅色模式</span>
+          <span class="option-card-desc">日间印刷 / 冰瓷质感</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="drawer-group">
+      <div class="drawer-group-title">实时推送与动效强度</div>
+      <div class="seg-row">
+        <button class="option-card active" id="toggleWsBtn" type="button">
+          <span class="option-card-title">模拟 WS 实时推送</span>
+          <span class="option-card-desc" id="wsBtnDesc">运行中 · 每 2.2s 跳动</span>
+        </button>
+        <button class="option-card" id="toggleFxBtn" type="button">
+          <span class="option-card-title">环境流体光雾</span>
+          <span class="option-card-desc" id="fxBtnDesc">高质感（后台自动停帧）</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Layer 3: Progressive Disclosure Node Detail Drawer -->
+  <aside class="glass-drawer" id="detailDrawer" data-depth-layer="3" aria-label="单机渐进披露详情抽屉">
+    <div class="drawer-head">
+      <div>
+        <h3 class="drawer-title" id="detailTitle">节点详情</h3>
+        <div class="node-subtitle" id="detailSubtitle">No.01 · US</div>
+      </div>
+      <button class="icon-close" id="closeDetailBtn" type="button" aria-label="关闭">✕</button>
+    </div>
+    <div id="detailBody" style="display:flex;flex-direction:column;gap:16px;"></div>
+  </aside>
+
+  <script>
+    /* ==========================================================================
+       1. Sanitized 11-Node Fleet (US 6 / HK 3 / SG 2) + Hardware DNA
+       ========================================================================== */
+    const NODES = [
+      { id: 'us-sjc', serial: 'No.01', name: 'US-SJC-CN2', region: 'US', os: 'Debian 12', cores: 2, ramTotal: 2048, ramUsed: 1580, diskTotal: 40, diskUsed: 18, cpu: 78.4, up: 96, down: 128, quotaUsed: 842, quotaMax: 1000, loss: 4.8, ping: { ct: 142, cu: 136, cm: 164 }, arch: 'dual-turbine', seedHue: 356, morandi: '#c96442', spotlight: true, kernel: '6.1.0-21-amd64', tcp: 412, udp: 38, swap: '128 / 1024 MB', ioRead: '16 KB/s', ioWrite: '24 KB/s' },
+      { id: 'rak', serial: 'No.02', name: 'US-RAK-Core', region: 'US', os: 'Debian 12', cores: 4, ramTotal: 8192, ramUsed: 3240, diskTotal: 80, diskUsed: 26, cpu: 28.6, up: 48, down: 64, quotaUsed: 380, quotaMax: 1000, loss: 0.0, ping: { ct: 148, cu: 139, cm: 161 }, arch: 'reactor-core', seedHue: 204, morandi: '#4d607a', spotlight: true, kernel: '6.1.0-23-amd64', tcp: 620, udp: 54, swap: '0 / 2048 MB', ioRead: '4 KB/s', ioWrite: '8 KB/s' },
+      { id: 'dmit', serial: 'No.03', name: 'US-DMIT-LAX', region: 'US', os: 'Ubuntu 24.04', cores: 2, ramTotal: 2048, ramUsed: 980, diskTotal: 40, diskUsed: 12, cpu: 21.5, up: 62, down: 85, quotaUsed: 240, quotaMax: 1000, loss: 0.0, ping: { ct: 132, cu: 129, cm: 155 }, arch: 'optical-conduit', seedHue: 172, morandi: '#5d7a64', spotlight: false, kernel: '6.8.0-45-generic', tcp: 280, udp: 22, swap: '64 / 1024 MB', ioRead: '2 KB/s', ioWrite: '4 KB/s' },
+      { id: 'hk-cmi', serial: 'No.04', name: 'HK-CMI-Edge', region: 'HK', os: 'Debian 12', cores: 1, ramTotal: 1024, ramUsed: 412, diskTotal: 20, diskUsed: 6, cpu: 12.8, up: 18, down: 24, quotaUsed: 190, quotaMax: 500, loss: 0.0, ping: { ct: 42, cu: 48, cm: 36 }, arch: 'nano-pod', seedHue: 152, morandi: '#7a7a42', spotlight: false, kernel: '6.1.0-21-amd64', tcp: 145, udp: 12, swap: '0 / 512 MB', ioRead: '1 KB/s', ioWrite: '2 KB/s' },
+      { id: 'hk-bgp', serial: 'No.05', name: 'HK-BGP-Lite', region: 'HK', os: 'Alpine 3.19', cores: 1, ramTotal: 1024, ramUsed: 240, diskTotal: 15, diskUsed: 3, cpu: 6.4, up: 8, down: 11, quotaUsed: 110, quotaMax: 1000, loss: 0.0, ping: { ct: 45, cu: 51, cm: 39 }, arch: 'optical-conduit', seedHue: 256, morandi: '#6d5e7a', spotlight: false, kernel: '6.6.28-0-virt', tcp: 92, udp: 8, swap: '0 / 0 MB', ioRead: '1 KB/s', ioWrite: '1 KB/s' },
+      { id: 'hk-v6', serial: 'No.06', name: 'HK-IPv6-Probe', region: 'HK', os: 'Debian 11', cores: 1, ramTotal: 512, ramUsed: 188, diskTotal: 10, diskUsed: 3, cpu: 4.2, up: 4, down: 6, quotaUsed: 55, quotaMax: 500, loss: 0.0, ping: { ct: 49, cu: 55, cm: 41 }, arch: 'nano-pod', seedHue: 36, morandi: '#a67c44', spotlight: false, kernel: '5.10.0-28-amd64', tcp: 64, udp: 5, swap: '12 / 256 MB', ioRead: '1 KB/s', ioWrite: '1 KB/s' },
+      { id: 'sg-ovh', serial: 'No.07', name: 'SG-OVH-Node', region: 'SG', os: 'Ubuntu 22.04', cores: 2, ramTotal: 4096, ramUsed: 1920, diskTotal: 50, diskUsed: 19, cpu: 34.6, up: 38, down: 44, quotaUsed: 410, quotaMax: 2000, loss: 0.2, ping: { ct: 78, cu: 84, cm: 72 }, arch: 'dual-turbine', seedHue: 192, morandi: '#4d607a', spotlight: false, kernel: '5.15.0-112-generic', tcp: 318, udp: 29, swap: '0 / 1024 MB', ioRead: '8 KB/s', ioWrite: '12 KB/s' },
+      { id: 'sg-aws', serial: 'No.08', name: 'SG-LightSail', region: 'SG', os: 'AlmaLinux 9', cores: 2, ramTotal: 2048, ramUsed: 850, diskTotal: 40, diskUsed: 11, cpu: 16.0, up: 10, down: 14, quotaUsed: 175, quotaMax: 1000, loss: 0.0, ping: { ct: 82, cu: 89, cm: 76 }, arch: 'optical-conduit', seedHue: 282, morandi: '#c96442', spotlight: false, kernel: '5.14.0-362.el9', tcp: 168, udp: 14, swap: '0 / 1024 MB', ioRead: '2 KB/s', ioWrite: '3 KB/s' },
+      { id: 'us-nyc', serial: 'No.09', name: 'US-NYC-Relay', region: 'US', os: 'Ubuntu 24.04', cores: 1, ramTotal: 2048, ramUsed: 690, diskTotal: 25, diskUsed: 8, cpu: 14.7, up: 17, down: 21, quotaUsed: 260, quotaMax: 1000, loss: 0.0, ping: { ct: 210, cu: 198, cm: 225 }, arch: 'nano-pod', seedHue: 222, morandi: '#5d7a64', spotlight: false, kernel: '6.8.0-41-generic', tcp: 134, udp: 11, swap: '0 / 512 MB', ioRead: '1 KB/s', ioWrite: '2 KB/s' },
+      { id: 'us-sea', serial: 'No.10', name: 'US-SEA-Vault', region: 'US', os: 'Debian 12', cores: 2, ramTotal: 4096, ramUsed: 1120, diskTotal: 60, diskUsed: 21, cpu: 8.3, up: 5, down: 7, quotaUsed: 130, quotaMax: 1500, loss: 0.0, ping: { ct: 152, cu: 144, cm: 168 }, arch: 'dual-turbine', seedHue: 140, morandi: '#7a7a42', spotlight: false, kernel: '6.1.0-21-amd64', tcp: 110, udp: 9, swap: '0 / 1024 MB', ioRead: '2 KB/s', ioWrite: '1 KB/s' },
+      { id: 'us-ord', serial: 'No.11', name: 'US-ORD-Compute', region: 'US', os: 'CentOS 9', cores: 4, ramTotal: 8192, ramUsed: 4100, diskTotal: 60, diskUsed: 34, cpu: 42.2, up: 48, down: 56, quotaUsed: 620, quotaMax: 2000, loss: 0.0, ping: { ct: 188, cu: 176, cm: 202 }, arch: 'reactor-core', seedHue: 28, morandi: '#a67c44', spotlight: false, kernel: '5.14.0-412.el9', tcp: 485, udp: 41, swap: '256 / 2048 MB', ioRead: '12 KB/s', ioWrite: '16 KB/s' }
+    ];
+
+    const REGION_CHAPTERS = [
+      { code: 'US', num: '01', label: 'United States · 北美核心集群' },
+      { code: 'HK', num: '02', label: 'Hong Kong · 香港直连集群' },
+      { code: 'SG', num: '03', label: 'Singapore · 狮城亚太集群' }
+    ];
+
+    const state = {
+      langStyle: 'apple-glass',
+      theme: 'dark',
+      view: 'bento',
+      region: 'ALL',
+      query: '',
+      wsActive: true,
+      fxHigh: true,
+      activeDetailId: null
+    };
+
+    /* ==========================================================================
+       2. Zero-Error KineticNumber Roller Builder & Updater
+       ========================================================================== */
+    function renderKineticHTML(valStr, unit, sizeClass) {
+      const chars = Array.from(String(valStr));
+      const tokens = chars.map((ch) => {
+        const d = ch.charCodeAt(0) - 48;
+        if (d >= 0 && d <= 9) {
+          const cells = Array.from({ length: 10 }, (_, i) => `<span class="kn-digit-cell">${i}</span>`).join('');
+          return `<span class="kn-digit-window"><span class="kn-digit-strip" style="transform:translate3d(0,-${d * 10}%,0)">${cells}</span></span>`;
+        }
+        return `<span class="kn-static-char">${ch}</span>`;
+      }).join('');
+      const unitHtml = unit ? `<span class="kn-unit">${unit}</span>` : '';
+      return `<span class="kinetic-num ${sizeClass}" data-kinetic-value="${valStr}${unit || ''}">${tokens}${unitHtml}</span>`;
+    }
+
+    function updateKineticEl(container, valStr, unit, sizeClass) {
+      const existing = container.querySelector('.kinetic-num');
+      const targetVal = `${valStr}${unit || ''}`;
+      if (!existing) {
+        container.innerHTML = renderKineticHTML(valStr, unit, sizeClass);
+        return;
+      }
+      const prevChars = existing.getAttribute('data-raw-val') || '';
+      if (prevChars.length !== String(valStr).length) {
+        container.innerHTML = renderKineticHTML(valStr, unit, sizeClass);
+        container.querySelector('.kinetic-num').setAttribute('data-raw-val', String(valStr));
+        return;
+      }
+      existing.setAttribute('data-kinetic-value', targetVal);
+      existing.setAttribute('data-raw-val', String(valStr));
+      const windows = existing.querySelectorAll('.kn-digit-window');
+      let wIdx = 0;
+      for (const ch of String(valStr)) {
+        const d = ch.charCodeAt(0) - 48;
+        if (d >= 0 && d <= 9 && windows[wIdx]) {
+          const strip = windows[wIdx].querySelector('.kn-digit-strip');
+          if (strip) strip.style.transform = `translate3d(0,-${d * 10}%,0)`;
+          wIdx++;
+        }
+      }
+    }
+
+    /* ==========================================================================
+       3. Upgraded 4-Archetype Single-Node Gauges & Card Renderer
+       ========================================================================== */
+    function getMonetVars(node) {
+      const h = node.seedHue;
+      if (state.langStyle === 'google-m3e') {
+        if (state.theme === 'dark') {
+          return `--node-color:hsl(${h},78%,74%);--m3-card-bg:hsl(${h},20%,15%);--m3-stage-bg:hsl(${h},22%,20%);`;
+        }
+        return `--node-color:hsl(${h},62%,38%);--m3-card-bg:hsl(${h},45%,93%);--m3-stage-bg:hsl(${h},42%,88%);`;
+      }
+      if (state.langStyle === 'claude-editorial') {
+        return `--node-color:${node.morandi};--morandi-color:${node.morandi};`;
+      }
+      return `--node-color:hsl(${h},82%,60%);`;
+    }
+
+    function renderGaugeHTML(node) {
+      const ramPct = Math.round((node.ramUsed / node.ramTotal) * 100);
+      const diskPct = Math.round((node.diskUsed / node.diskTotal) * 100);
+
+      if (node.arch === 'dual-turbine') {
+        const c1 = 2 * Math.PI * 26;
+        const offCpu = (c1 * (1 - node.cpu / 100)).toFixed(1);
+        const offRam = (c1 * (1 - ramPct / 100)).toFixed(1);
+        return `
+          <div class="turbine-pair" aria-hidden="true">
+            <div class="ring-gauge">
+              <svg viewBox="0 0 64 64"><circle class="ring-track" cx="32" cy="32" r="26"/><circle class="ring-fill" cx="32" cy="32" r="26" stroke-dasharray="${c1.toFixed(1)}" stroke-dashoffset="${offCpu}"/></svg>
+              <span class="ring-center">CPU</span>
+            </div>
+            <div class="ring-gauge">
+              <svg viewBox="0 0 64 64"><circle class="ring-track" cx="32" cy="32" r="26"/><circle class="ring-fill" cx="32" cy="32" r="26" style="opacity:0.72" stroke-dasharray="${c1.toFixed(1)}" stroke-dashoffset="${offRam}"/></svg>
+              <span class="ring-center">${ramPct}%</span>
+            </div>
+          </div>`;
+      }
+
+      if (node.arch === 'optical-conduit') {
+        return `
+          <div class="conduit-gauge" aria-hidden="true">
+            <div class="conduit-line">
+              <div class="conduit-meta"><span>内存</span><span>${ramPct}%</span></div>
+              <div class="conduit-bar"><div class="conduit-fill" style="width:${ramPct}%"></div></div>
+            </div>
+            <div class="conduit-line">
+              <div class="conduit-meta"><span>磁盘</span><span>${diskPct}%</span></div>
+              <div class="conduit-bar"><div class="conduit-fill" style="width:${diskPct}%;opacity:0.65"></div></div>
+            </div>
+          </div>`;
+      }
+
+      if (node.arch === 'nano-pod') {
+        const makeCol = (pct) => {
+          const lit = Math.max(1, Math.round((pct / 100) * 6));
+          return `<div class="nano-col">${Array.from({ length: 6 }, (_, i) => `<span class="nano-seg ${i < lit ? 'lit' : ''}"></span>`).join('')}</div>`;
+        };
+        return `<div class="nano-matrix" aria-hidden="true">${makeCol(node.cpu)}${makeCol(ramPct)}${makeCol(diskPct)}</div>`;
+      }
+
+      // reactor-core: minimalist concentric core
+      const cOut = 2 * Math.PI * 30;
+      const cIn = 2 * Math.PI * 20;
+      return `
+        <div class="core-gauge" aria-hidden="true">
+          <svg viewBox="0 0 76 76">
+            <circle class="ring-track" cx="38" cy="38" r="30"/>
+            <circle class="ring-fill" cx="38" cy="38" r="30" stroke-dasharray="${cOut.toFixed(1)}" stroke-dashoffset="${(cOut * (1 - node.cpu / 100)).toFixed(1)}"/>
+            <circle class="ring-track" cx="38" cy="38" r="20" stroke-width="5"/>
+            <circle class="ring-fill" cx="38" cy="38" r="20" stroke-width="5" style="opacity:0.65" stroke-dasharray="${cIn.toFixed(1)}" stroke-dashoffset="${(cIn * (1 - ramPct / 100)).toFixed(1)}"/>
+          </svg>
+          <span class="ring-center">${node.cores}C</span>
+        </div>`;
+    }
+
+    function renderSparklineSVG(node) {
+      const base = node.ping.ct;
+      const pts1 = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `${i * 34},${42 - ((i * 7 + base) % 18)}`).join(' ');
+      const pts2 = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => `${i * 34},${46 - ((i * 11 + base + 5) % 16)}`).join(' ');
+      return `
+        <div class="spotlight-spark">
+          <div class="spark-head">
+            <span>三网实时延迟</span>
+            <span style="font-family:var(--font-mono)">电 ${node.ping.ct} · 联 ${node.ping.cu} · 移 ${node.ping.cm} ms</span>
+          </div>
+          <svg class="spark-svg" viewBox="0 0 240 54" preserveAspectRatio="none" aria-hidden="true">
+            <polyline fill="none" stroke="var(--node-color, var(--accent))" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts1}" />
+            <polyline fill="none" stroke="var(--text-3)" stroke-width="1.5" stroke-dasharray="4 3" points="${pts2}" />
+          </svg>
+        </div>`;
+    }
+
+    function renderCardHTML(node) {
+      const isClaude = state.langStyle === 'claude-editorial';
+      const isSpotlight = !isClaude && state.view === 'bento' && node.spotlight;
+      const quotaPct = Math.min(100, Math.round((node.quotaUsed / node.quotaMax) * 100));
+      const badgeHtml = node.loss >= 2
+        ? `<span class="focus-pill alert">丢包 ${node.loss.toFixed(1)}%</span>`
+        : (isSpotlight ? `<span class="focus-pill spotlight">核心焦点</span>` : `<span class="focus-pill">${node.region} · ${node.os.split(' ')[0]}</span>`);
+
+      const subtitle = isClaude
+        ? `${node.serial} · ${node.cores}C / ${(node.ramTotal / 1024).toFixed(node.ramTotal < 1024 ? 1 : 0)}G · ${node.os}`
+        : `${node.cores}C / ${(node.ramTotal / 1024).toFixed(node.ramTotal < 1024 ? 1 : 0)}G · ${node.region}`;
+
+      return `
+        <article class="node-card ${isSpotlight ? 'is-spotlight' : ''}" data-node-id="${node.id}" data-archetype="${node.arch}" style="${getMonetVars(node)}" tabindex="0">
+          <div class="card-glare" aria-hidden="true"></div>
+
+          <!-- Focal Layer 1: Identity -->
+          <div class="card-id-row">
+            <div class="card-id-left">
+              <span class="os-badge">${node.region}</span>
+              <div class="node-name-wrap">
+                <h3 class="node-name">${node.name}</h3>
+                <div class="node-subtitle">${subtitle}</div>
+              </div>
+            </div>
+            ${badgeHtml}
+          </div>
+
+          <!-- Focal Layer 2: Bespoke Primary Gauge + 32px KineticNumber -->
+          <div class="card-stage">
+            <div class="stage-primary">
+              <div class="primary-readout" data-depth-layer="4">
+                <span class="primary-label">CPU 实时负载</span>
+                <span class="node-cpu-slot" data-cpu-slot="${node.id}">${renderKineticHTML(node.cpu.toFixed(1), '%', 'kn-card')}</span>
+                <span class="primary-meta">内存 ${Math.round((node.ramUsed / node.ramTotal) * 100)}% · 延迟 ${node.ping.ct} ms</span>
+              </div>
+              <div class="gauge-box">${renderGaugeHTML(node)}</div>
+            </div>
+            ${isSpotlight ? renderSparklineSVG(node) : ''}
+          </div>
+
+          <!-- Focal Layer 3: Footer Signal Bar -->
+          <div class="card-footer">
+            <div class="net-pair">
+              <span data-up-slot="${node.id}">↑ ${node.up} KB/s</span>
+              <span data-down-slot="${node.id}">↓ ${node.down} KB/s</span>
+            </div>
+            <div class="quota-wrap">
+              <div class="quota-row">
+                <span>月度流量</span>
+                <span>${node.quotaUsed} / ${node.quotaMax} GB</span>
+              </div>
+              <div class="quota-track"><div class="quota-fill" style="width:${quotaPct}%"></div></div>
+            </div>
+          </div>
+        </article>`;
+    }
+
+    function getFilteredNodes() {
+      const q = state.query.trim().toLowerCase();
+      return NODES.filter((n) => {
+        if (state.region !== 'ALL' && n.region !== state.region) return false;
+        if (!q) return true;
+        return n.name.toLowerCase().includes(q) || n.region.toLowerCase().includes(q) || n.serial.toLowerCase().includes(q) || n.os.toLowerCase().includes(q);
+      });
+    }
+
+    function renderFleet() {
+      const container = document.getElementById('fleetContainer');
+      const list = getFilteredNodes();
+      const titleEl = document.getElementById('fleetTitle');
+      const subEl = document.getElementById('fleetSub');
+
+      if (state.langStyle === 'claude-editorial') {
+        titleEl.textContent = '全球算力编目 · 地区分章刊物版式';
+        subEl.textContent = 'Anthropic 60-30-10 暖纸克制排版 · 按地理集群分章呈现，点击卡片展开完整遥测档案';
+        const chaptersHtml = REGION_CHAPTERS.map((ch) => {
+          const group = list.filter((n) => n.region === ch.code);
+          if (!group.length) return '';
+          const avgPing = Math.round(group.reduce((s, n) => s + n.ping.ct, 0) / group.length);
+          return `
+            <div class="chapter-block" data-chapter="${ch.code}">
+              <div class="chapter-head">
+                <h3 class="chapter-title"><span class="chapter-num">${ch.num} /</span>${ch.label}</h3>
+                <span class="chapter-meta">${group.length} 台在线 · 平均延迟 ${avgPing} ms</span>
+              </div>
+              <div class="chapter-grid">${group.map(renderCardHTML).join('')}</div>
+            </div>`;
+        }).join('');
+        container.innerHTML = `<div class="chapters-stack">${chaptersHtml || '<p style="color:var(--text-2)">未找到匹配节点</p>'}</div>`;
+      } else {
+        titleEl.textContent = state.langStyle === 'google-m3e'
+          ? '算力集群 · Material 3 Expressive 动态色阶 Bento'
+          : '算力集群 · Apple 空间非对称 Bento';
+        subEl.textContent = state.langStyle === 'google-m3e'
+          ? '5 级 Tonal Surface 零边框层次 · 单机硬件 DNA 派生莫奈动态色种 · 悬停弹簧形变圆角'
+          : '高丢包告警与核心节点自动升格为 2×1 Spotlight 宽幅大卡；点击任意节点展开液态玻璃详情抽屉';
+        container.innerHTML = `<div class="fleet-bento">${list.map(renderCardHTML).join('') || '<p style="color:var(--text-2)">未找到匹配节点</p>'}</div>`;
+      }
+
+      bindCardInteractions();
+    }
+
+    function bindCardInteractions() {
+      document.querySelectorAll('.node-card').forEach((card) => {
+        card.addEventListener('click', () => openDetailDrawer(card.dataset.nodeId));
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openDetailDrawer(card.dataset.nodeId);
+          }
+        });
+        card.addEventListener('pointermove', (e) => {
+          if (!state.fxHigh || window.innerWidth < 840) return;
+          const r = card.getBoundingClientRect();
+          const px = (e.clientX - r.left) / r.width;
+          const py = (e.clientY - r.top) / r.height;
+          card.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+          card.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+          // Restrained <= 2.5 deg tilt
+          card.style.setProperty('--ty', `${((px - 0.5) * 4.2).toFixed(2)}deg`);
+          card.style.setProperty('--tx', `${((0.5 - py) * 4.2).toFixed(2)}deg`);
+        });
+        card.addEventListener('pointerleave', () => {
+          card.style.setProperty('--tx', '0deg');
+          card.style.setProperty('--ty', '0deg');
+        });
+      });
+    }
+
+    /* ==========================================================================
+       4. Hero Metrics & Live Simulated WS Ticks
+       ========================================================================== */
+    function renderHeroMetrics() {
+      const totalUp = NODES.reduce((s, n) => s + n.up, 0);
+      const totalDown = NODES.reduce((s, n) => s + n.down, 0);
+      updateKineticEl(document.getElementById('heroOnlineNum'), '11', '', 'kn-hero');
+      updateKineticEl(document.getElementById('heroUpNum'), String(totalUp), 'KB/s', 'kn-pod');
+      updateKineticEl(document.getElementById('heroDownNum'), String(totalDown), 'KB/s', 'kn-pod');
+      updateKineticEl(document.getElementById('heroTrafficNum'), '2.48', 'TB', 'kn-pod');
+      document.getElementById('heroTotalBwMeta').textContent = `总计 ${totalUp + totalDown} KB/s`;
+    }
+
+    function simulateWsTick() {
+      if (!state.wsActive) return;
+      NODES.forEach((n) => {
+        const deltaCpu = (Math.random() - 0.48) * 3.2;
+        n.cpu = Math.max(2.1, Math.min(96.5, Number((n.cpu + deltaCpu).toFixed(1))));
+        n.up = Math.max(2, Math.round(n.up + (Math.random() - 0.5) * 8));
+        n.down = Math.max(3, Math.round(n.down + (Math.random() - 0.5) * 10));
+        const cpuSlot = document.querySelector(`[data-cpu-slot="${n.id}"]`);
+        if (cpuSlot) updateKineticEl(cpuSlot, n.cpu.toFixed(1), '%', 'kn-card');
+        const upEl = document.querySelector(`[data-up-slot="${n.id}"]`);
+        if (upEl) upEl.textContent = `↑ ${n.up} KB/s`;
+        const downEl = document.querySelector(`[data-down-slot="${n.id}"]`);
+        if (downEl) downEl.textContent = `↓ ${n.down} KB/s`;
+      });
+      renderHeroMetrics();
+    }
+
+    /* ==========================================================================
+       5. Progressive Disclosure Drawers & Design Language Switching
+       ========================================================================== */
+    const backdrop = document.getElementById('drawerBackdrop');
+    const themeDrawer = document.getElementById('themeDrawer');
+    const detailDrawer = document.getElementById('detailDrawer');
+
+    function closeAllDrawers() {
+      backdrop.classList.remove('open');
+      themeDrawer.classList.remove('open');
+      detailDrawer.classList.remove('open');
+      state.activeDetailId = null;
+    }
+
+    function openThemeDrawer() {
+      detailDrawer.classList.remove('open');
+      backdrop.classList.add('open');
+      themeDrawer.classList.add('open');
+    }
+
+    function openDetailDrawer(nodeId) {
+      const node = NODES.find((n) => n.id === nodeId);
+      if (!node) return;
+      state.activeDetailId = nodeId;
+      themeDrawer.classList.remove('open');
+      document.getElementById('detailTitle').textContent = node.name;
+      document.getElementById('detailSubtitle').textContent = `${node.serial} · ${node.region} · ${node.os} · 构型 ${node.arch}`;
+      document.getElementById('detailBody').innerHTML = `
+        <div class="detail-kv-grid">
+          <div class="detail-kv"><div class="detail-k">CPU / 规格</div><div class="detail-v">${node.cpu.toFixed(1)}% · ${node.cores} vCPU</div></div>
+          <div class="detail-kv"><div class="detail-k">内存 / Swap</div><div class="detail-v">${node.ramUsed}/${node.ramTotal} MB</div></div>
+          <div class="detail-kv"><div class="detail-k">TCP / UDP 连接</div><div class="detail-v">${node.tcp} / ${node.udp}</div></div>
+          <div class="detail-kv"><div class="detail-k">磁盘实时 IO</div><div class="detail-v">读 ${node.ioRead} · 写 ${node.ioWrite}</div></div>
+          <div class="detail-kv"><div class="detail-k">系统内核</div><div class="detail-v">${node.kernel}</div></div>
+          <div class="detail-kv"><div class="detail-k">三网延迟 / 丢包</div><div class="detail-v">${node.ping.ct}/${node.ping.cu}/${node.ping.cm}ms · ${node.loss}%</div></div>
+        </div>
+        <div class="detail-chart-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:13px;font-weight:700;">历史趋势曲线（渐进披露）</span>
+            <span style="font-size:12px;color:var(--text-3);">9 档周期</span>
+          </div>
+          <div class="range-pills">
+            <button class="range-pill active" type="button">10m</button>
+            <button class="range-pill" type="button">1h</button>
+            <button class="range-pill" type="button">6h</button>
+            <button class="range-pill" type="button">24h</button>
+            <button class="range-pill" type="button">48h (管理员)</button>
+          </div>
+          <svg viewBox="0 0 360 110" style="width:100%;height:110px;" aria-hidden="true">
+            <polyline fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" points="8,82 52,70 96,74 140,56 184,62 228,44 272,52 316,38 352,46" />
+            <polyline fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-dasharray="4 3" points="8,92 52,88 96,86 140,84 184,80 228,82 272,78 316,74 352,76" />
+          </svg>
+          <div style="font-size:12px;color:var(--text-3);">Swap: ${node.swap} · 月流量配额 ${node.quotaUsed} / ${node.quotaMax} GB</div>
+        </div>`;
+      backdrop.classList.add('open');
+      detailDrawer.classList.add('open');
+    }
+
+    function applyDesignLanguage(lang) {
+      state.langStyle = lang;
+      // Claude editorial defaults cleanly to warm parchment light unless user toggles dark explicitly
+      if (lang === 'claude-editorial' && !document.documentElement.dataset.userToggledTheme) {
+        state.theme = 'light';
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+      document.documentElement.setAttribute('data-lang-style', lang);
+      document.querySelectorAll('[data-lang-set]').forEach((el) => {
+        el.classList.toggle('active', el.dataset.langSet === lang);
+      });
+      syncThemeButtons();
+      renderFleet();
+    }
+
+    function applyThemeMode(mode, userInitiated = false) {
+      state.theme = mode;
+      if (userInitiated) document.documentElement.dataset.userToggledTheme = '1';
+      document.documentElement.setAttribute('data-theme', mode);
+      syncThemeButtons();
+      renderFleet();
+    }
+
+    function syncThemeButtons() {
+      document.querySelectorAll('[data-theme-set]').forEach((el) => {
+        el.classList.toggle('active', el.dataset.themeSet === state.theme);
+      });
+      document.getElementById('quickModeBtn').textContent = state.theme === 'dark' ? '切换浅色' : '切换深色';
+    }
+
+    /* ==========================================================================
+       6. Layer 0 Restrained Ambient Fluid Light Mist (visibilitychange auto-pause)
+       ========================================================================== */
+    const canvas = document.getElementById('atmosphereCanvas');
+    const ctx = canvas.getContext('2d');
+    let rafId = null;
+    let phase = 0;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function drawMist() {
+      if (document.hidden || !state.fxHigh) {
+        canvas.setAttribute('data-raf-active', 'false');
+        rafId = null;
+        return;
+      }
+      canvas.setAttribute('data-raf-active', 'true');
+      phase += 0.004;
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const isLight = state.theme === 'light';
+      const c1 = state.langStyle === 'claude-editorial'
+        ? (isLight ? 'rgba(201,100,66,0.06)' : 'rgba(217,119,87,0.08)')
+        : state.langStyle === 'google-m3e'
+          ? (isLight ? 'rgba(26,86,219,0.06)' : 'rgba(168,199,250,0.08)')
+          : (isLight ? 'rgba(0,113,227,0.06)' : 'rgba(56,189,248,0.08)');
+
+      const g1 = ctx.createRadialGradient(
+        w * (0.2 + Math.sin(phase) * 0.06),
+        h * (0.18 + Math.cos(phase * 0.8) * 0.05),
+        20,
+        w * 0.25,
+        h * 0.2,
+        Math.max(w, h) * 0.52
+      );
+      g1.addColorStop(0, c1);
+      g1.addColorStop(1, 'transparent');
+      ctx.fillStyle = g1;
+      ctx.fillRect(0, 0, w, h);
+
+      rafId = requestAnimationFrame(drawMist);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = null;
+        canvas.setAttribute('data-raf-active', 'false');
+      } else if (state.fxHigh && !rafId) {
+        rafId = requestAnimationFrame(drawMist);
+      }
+    });
+
+    /* ==========================================================================
+       7. Wire UI Controls & Boot
+       ========================================================================== */
+    document.getElementById('openThemeBtn').addEventListener('click', openThemeDrawer);
+    document.getElementById('closeThemeBtn').addEventListener('click', closeAllDrawers);
+    document.getElementById('closeDetailBtn').addEventListener('click', closeAllDrawers);
+    backdrop.addEventListener('click', closeAllDrawers);
+    document.getElementById('adminBtn').addEventListener('click', () => {
+      openThemeDrawer();
+    });
+
+    document.querySelectorAll('[data-lang-set]').forEach((btn) => {
+      btn.addEventListener('click', () => applyDesignLanguage(btn.dataset.langSet));
+    });
+    document.querySelectorAll('[data-theme-set]').forEach((btn) => {
+      btn.addEventListener('click', () => applyThemeMode(btn.dataset.themeSet, true));
+    });
+    document.getElementById('quickModeBtn').addEventListener('click', () => {
+      applyThemeMode(state.theme === 'dark' ? 'light' : 'dark', true);
+    });
+
+    document.querySelectorAll('[data-view-set]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.view = btn.dataset.viewSet;
+        document.documentElement.setAttribute('data-view', state.view);
+        document.querySelectorAll('[data-view-set]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderFleet();
+      });
+    });
+
+    document.getElementById('regionPills').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-region]');
+      if (!btn) return;
+      state.region = btn.dataset.region;
+      document.querySelectorAll('[data-region]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderFleet();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.query = e.target.value;
+      renderFleet();
+    });
+
+    document.getElementById('toggleWsBtn').addEventListener('click', () => {
+      state.wsActive = !state.wsActive;
+      document.getElementById('toggleWsBtn').classList.toggle('active', state.wsActive);
+      document.getElementById('liveDot').classList.toggle('paused', !state.wsActive);
+      document.getElementById('liveStatusText').textContent = state.wsActive ? '实时推送' : '静态快照';
+      document.getElementById('wsBtnDesc').textContent = state.wsActive ? '运行中 · 每 2.2s 跳动' : '已暂停实时跳动';
+    });
+
+    document.getElementById('toggleFxBtn').addEventListener('click', () => {
+      state.fxHigh = !state.fxHigh;
+      document.documentElement.setAttribute('data-fx', state.fxHigh ? 'high' : 'minimal');
+      document.getElementById('toggleFxBtn').classList.toggle('active', state.fxHigh);
+      document.getElementById('fxBtnDesc').textContent = state.fxHigh ? '高质感（后台自动停帧）' : '极简节能（光雾关闭）';
+      if (state.fxHigh && !rafId) rafId = requestAnimationFrame(drawMist);
+    });
+
+    renderHeroMetrics();
+    renderFleet();
+    rafId = requestAnimationFrame(drawMist);
+    setInterval(simulateWsTick, 2200);
+  </script>
+</body>
+</html>

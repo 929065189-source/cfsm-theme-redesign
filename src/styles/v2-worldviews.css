@@ -1,0 +1,1131 @@
+/* ==========================================================================
+   CF-Server-Monitor V2 Visual Redesign
+   3 Worldviews (orbital-deck / horology-atelier / cyber-reactor)
+   5-Layer Z-Depth Architecture · 4 Chassis Archetypes · KineticNumber · FX
+   ========================================================================== */
+
+/* ---------- Layer 0: Atmosphere Canvas ---------- */
+.atmosphere-canvas, .v2-atmosphere-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.92;
+  transition: opacity 0.4s ease;
+}
+
+.topbar,
+.container,
+.app-footer {
+  position: relative;
+  z-index: 2;
+}
+
+.topbar {
+  z-index: 40;
+}
+
+/* ---------- Worldview 1: Orbital Telemetry Deck (Flagship) ---------- */
+html[data-worldview="orbital-deck"] {
+  --bg-canvas: #060b16;
+  --bg-gradient: radial-gradient(1200px 680px at 12% -10%, rgba(56, 189, 248, 0.16), transparent 58%),
+    radial-gradient(900px 560px at 90% 6%, rgba(99, 102, 241, 0.14), transparent 55%),
+    linear-gradient(180deg, #050a14 0%, #091121 55%, #060b16 100%);
+  --surface-card: rgba(11, 20, 38, var(--glass-alpha, 0.78));
+  --surface-elevated: rgba(15, 27, 49, 0.9);
+  --surface-subtle: rgba(148, 163, 184, 0.09);
+  --border-glass: rgba(56, 189, 248, 0.22);
+  --border-hairline: rgba(148, 163, 184, 0.16);
+  --text-primary: #eef6ff;
+  --text-secondary: #a8bdd8;
+  --text-muted: #6f86a6;
+  --shadow-card: 0 18px 44px -18px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(56, 189, 248, 0.08);
+  --shadow-hover: 0 24px 56px -14px rgba(0, 0, 0, 0.75), 0 0 24px -6px rgba(var(--node-energy-rgb, 56, 189, 248), 0.35);
+  --radius-card: 10px;
+  --radius-slot: 8px;
+  --wv-clip: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+
+html[data-worldview="orbital-deck"][data-theme="light"] {
+  --bg-canvas: #ebf2fa;
+  --bg-gradient: radial-gradient(1100px 580px at 14% -8%, rgba(2, 132, 199, 0.14), transparent 58%),
+    radial-gradient(900px 520px at 88% 8%, rgba(99, 102, 241, 0.12), transparent 55%),
+    linear-gradient(180deg, #f4f8fd 0%, #e5eef8 100%);
+  --surface-card: rgba(255, 255, 255, var(--glass-alpha, 0.84));
+  --surface-elevated: rgba(255, 255, 255, 0.96);
+  --surface-subtle: rgba(15, 23, 42, 0.055);
+  --border-glass: rgba(2, 132, 199, 0.24);
+  --border-hairline: rgba(15, 23, 42, 0.11);
+  --text-primary: #0b162a;
+  --text-secondary: #334a6b;
+  --text-muted: #5d7394;
+  --shadow-card: 0 12px 32px -16px rgba(15, 23, 42, 0.16);
+}
+
+/* ---------- Worldview 2: Swiss Horology Atelier ---------- */
+html[data-worldview="horology-atelier"] {
+  --bg-canvas: #ece9e2;
+  --bg-gradient: radial-gradient(900px 540px at 18% 0%, rgba(180, 140, 88, 0.11), transparent 58%),
+    linear-gradient(180deg, #f4f1ea 0%, #e7e3da 100%);
+  --surface-card: rgba(252, 250, 245, 0.94);
+  --surface-elevated: #ffffff;
+  --surface-subtle: rgba(44, 38, 30, 0.055);
+  --border-glass: rgba(92, 78, 58, 0.24);
+  --border-hairline: rgba(44, 38, 30, 0.12);
+  --text-primary: #1a1815;
+  --text-secondary: #4e473d;
+  --text-muted: #7a7164;
+  --accent: #9a6b32;
+  --accent-soft: rgba(154, 107, 50, 0.14);
+  --shadow-card: 0 10px 24px -12px rgba(38, 30, 20, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 0 0 3px rgba(154, 107, 50, 0.07);
+  --shadow-hover: 0 18px 36px -14px rgba(38, 30, 20, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.96), inset 0 0 0 3px rgba(154, 107, 50, 0.18);
+  --radius-card: 16px;
+  --radius-slot: 9px;
+  --wv-clip: none;
+}
+
+html[data-worldview="horology-atelier"][data-theme="dark"] {
+  --bg-canvas: #151412;
+  --bg-gradient: radial-gradient(960px 560px at 20% 0%, rgba(196, 154, 98, 0.12), transparent 56%),
+    linear-gradient(180deg, #1b1916 0%, #11100e 100%);
+  --surface-card: rgba(31, 28, 24, 0.92);
+  --surface-elevated: rgba(42, 38, 33, 0.96);
+  --surface-subtle: rgba(235, 224, 206, 0.06);
+  --border-glass: rgba(212, 175, 118, 0.26);
+  --border-hairline: rgba(235, 224, 206, 0.12);
+  --text-primary: #f5efe6;
+  --text-secondary: #bfb5a6;
+  --text-muted: #8a8072;
+  --accent: #d4a459;
+  --accent-soft: rgba(212, 164, 89, 0.16);
+  --shadow-card: 0 16px 34px -14px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 245, 225, 0.08), inset 0 0 0 3px rgba(212, 164, 89, 0.09);
+}
+
+/* ---------- Worldview 3: Cyber Reactor Terminal ---------- */
+html[data-worldview="cyber-reactor"] {
+  --bg-canvas: #050608;
+  --bg-gradient: radial-gradient(980px 580px at 85% 0%, rgba(236, 72, 153, 0.14), transparent 55%),
+    radial-gradient(920px 560px at 10% 10%, rgba(34, 211, 238, 0.16), transparent 54%),
+    linear-gradient(180deg, #040507 0%, #090c12 100%);
+  --surface-card: rgba(9, 13, 21, 0.88);
+  --surface-elevated: rgba(14, 20, 32, 0.96);
+  --surface-subtle: rgba(34, 211, 238, 0.07);
+  --border-glass: rgba(34, 211, 238, 0.34);
+  --border-hairline: rgba(34, 211, 238, 0.18);
+  --text-primary: #ecfeff;
+  --text-secondary: #9bd7e4;
+  --text-muted: #5a8c9b;
+  --accent: #22d3ee;
+  --accent-soft: rgba(34, 211, 238, 0.16);
+  --shadow-card: 0 14px 36px -14px rgba(0, 0, 0, 0.8), 0 0 18px -6px rgba(34, 211, 238, 0.22);
+  --shadow-hover: 0 20px 44px -12px rgba(0, 0, 0, 0.88), 0 0 28px -4px rgba(var(--node-energy-rgb, 34, 211, 238), 0.45);
+  --radius-card: 4px;
+  --radius-slot: 3px;
+  --wv-clip: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+}
+
+html[data-worldview="cyber-reactor"][data-theme="light"] {
+  --bg-canvas: #eef4f7;
+  --bg-gradient: linear-gradient(180deg, #f2f8fa 0%, #e4eef3 100%);
+  --surface-card: rgba(255, 255, 255, 0.92);
+  --surface-elevated: #ffffff;
+  --surface-subtle: rgba(8, 145, 178, 0.07);
+  --border-glass: rgba(8, 145, 178, 0.35);
+  --border-hairline: rgba(8, 145, 178, 0.16);
+  --text-primary: #08202b;
+  --text-secondary: #1e4d60;
+  --text-muted: #4b798c;
+  --accent: #0891b2;
+}
+
+/* ---------- TopBar Worldview Quick Pill ---------- */
+.worldview-pill {
+  border-color: var(--border-glass);
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.wv-glyph {
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* ---------- Hero Pods (V2) ---------- */
+.v2-pod {
+  position: relative;
+  overflow: hidden;
+  clip-path: var(--wv-clip, none);
+}
+
+.hero-val-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.2;
+}
+
+.hero-slash {
+  font-size: 14px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+html[data-worldview="orbital-deck"] .v2-pod,
+html[data-worldview="orbital-deck"] .v2-card,
+html[data-worldview="orbital-deck"] .v2-topo-deck {
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(125, 211, 252, 0.16);
+}
+
+html[data-worldview="horology-atelier"] .v2-pod,
+html[data-worldview="horology-atelier"] .v2-card,
+html[data-worldview="horology-atelier"] .v2-topo-deck,
+html[data-worldview="horology-atelier"] .v2-detail-hero {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(154, 107, 50, 0.045) 0px,
+      rgba(154, 107, 50, 0.045) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  box-shadow:
+    var(--shadow-card),
+    inset 0 0 0 1px rgba(154, 107, 50, 0.18),
+    inset 0 0 0 4px rgba(255, 255, 255, 0.35);
+}
+
+html[data-worldview="horology-atelier"][data-theme="dark"] .v2-pod,
+html[data-worldview="horology-atelier"][data-theme="dark"] .v2-card,
+html[data-worldview="horology-atelier"][data-theme="dark"] .v2-topo-deck,
+html[data-worldview="horology-atelier"][data-theme="dark"] .v2-detail-hero {
+  box-shadow:
+    var(--shadow-card),
+    inset 0 0 0 1px rgba(212, 164, 89, 0.24),
+    inset 0 0 0 4px rgba(255, 245, 225, 0.05);
+}
+
+html[data-worldview="cyber-reactor"] .v2-pod,
+html[data-worldview="cyber-reactor"] .v2-card {
+  background-image:
+    radial-gradient(rgba(34, 211, 238, 0.08) 1px, transparent 1px);
+  background-size: 14px 14px;
+  box-shadow:
+    var(--shadow-card),
+    inset 1px 0 0 rgba(34, 211, 238, 0.28),
+    inset -1px 0 0 rgba(236, 72, 153, 0.24);
+}
+
+html[data-worldview="cyber-reactor"] .v2-pod::after,
+html[data-worldview="cyber-reactor"] .v2-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(34, 211, 238, 0.05) 0px,
+    rgba(34, 211, 238, 0.05) 1px,
+    transparent 1px,
+    transparent 3px
+  );
+  z-index: 1;
+}
+
+/* ---------- Layer 1: Living Region Topology Deck ---------- */
+.v2-topo-deck {
+  position: relative;
+  z-index: 1;
+  clip-path: var(--wv-clip, none);
+}
+
+.topo-arc {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+  opacity: 0.78;
+}
+
+.topo-arc-alert {
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  opacity: 0.95;
+  animation: arcAlertPulse 1.4s ease-in-out infinite;
+}
+
+.sonar-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sonarExpand 2.8s cubic-bezier(0.2, 0.7, 0.3, 1) infinite;
+}
+
+.sonar-ring-2 {
+  animation-delay: 1.4s;
+}
+
+@keyframes sonarExpand {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.45);
+    opacity: 0;
+  }
+}
+
+@keyframes arcAlertPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.topo-cap.cap-alert {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+/* ---------- Layer 2..4: Bespoke Server Card & 3D Tilt ---------- */
+.cards-grid {
+  perspective: 1100px;
+}
+
+.v2-card {
+  position: relative;
+  overflow: hidden;
+  clip-path: var(--wv-clip, none);
+  transform-style: preserve-3d;
+  transform: perspective(960px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+  border-color: color-mix(in srgb, var(--node-energy, var(--accent)) 28%, var(--border-glass));
+  will-change: transform;
+}
+
+.v2-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, transparent, var(--node-energy, var(--accent)), transparent);
+  opacity: 0.85;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.v2-card:hover {
+  box-shadow: var(--shadow-hover);
+  border-color: color-mix(in srgb, var(--node-energy, var(--accent)) 62%, var(--border-glass));
+}
+
+/* L4: Conic border sheen */
+.card-conic-sheen {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from 0deg at 50% 50%,
+    transparent 0deg,
+    rgba(var(--node-energy-rgb, 56, 189, 248), 0.72) 55deg,
+    transparent 125deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 0.3s ease;
+}
+
+.v2-card.is-hovered .card-conic-sheen {
+  opacity: 0.9;
+  animation: conicSpin 3.6s linear infinite;
+}
+
+@keyframes conicSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* L4: Pointer-tracking specular glare */
+.card-specular-glare {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  background: radial-gradient(
+    320px circle at var(--mx, 50%) var(--my, 50%),
+    rgba(var(--node-energy-rgb, 56, 189, 248), 0.16),
+    rgba(255, 255, 255, 0.06) 35%,
+    transparent 70%
+  );
+  transition: opacity 0.25s ease;
+}
+
+.v2-card.is-hovered .card-specular-glare {
+  opacity: 1;
+}
+
+/* L4: WS Heartbeat Ripple */
+.card-ws-ripple {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--node-energy, var(--accent));
+  pointer-events: none;
+  z-index: 5;
+  animation: wsHeartbeat 0.85s ease-out forwards;
+}
+
+@keyframes wsHeartbeat {
+  0% { transform: scale(0.6); opacity: 0.95; }
+  100% { transform: scale(5.5); opacity: 0; }
+}
+
+/* L4: Critical Alert Scanline + Breathing Red Glow */
+.v2-card.alert-critical {
+  border-color: rgba(239, 68, 68, 0.65);
+  animation: alertBreath 2.4s ease-in-out infinite;
+}
+
+.card-alert-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 36px;
+  top: -40px;
+  background: linear-gradient(180deg, transparent, rgba(239, 68, 68, 0.18), transparent);
+  pointer-events: none;
+  z-index: 4;
+  animation: alertScan 3.2s linear infinite;
+}
+
+@keyframes alertScan {
+  0% { top: -40px; }
+  100% { top: 105%; }
+}
+
+@keyframes alertBreath {
+  0%, 100% { box-shadow: var(--shadow-card), 0 0 0 1px rgba(239, 68, 68, 0.22); }
+  50% { box-shadow: var(--shadow-card), 0 0 24px -4px rgba(239, 68, 68, 0.45); }
+}
+
+html[data-worldview="cyber-reactor"] .v2-card.alert-critical {
+  animation: alertBreath 2.2s ease-in-out infinite, v2Glitch 4.8s steps(2, end) infinite;
+}
+
+@keyframes v2Glitch {
+  0%, 92%, 100% { filter: none; }
+  94% { filter: drop-shadow(-2px 0 rgba(239, 68, 68, 0.7)) drop-shadow(2px 0 rgba(34, 211, 238, 0.7)); }
+  96% { filter: drop-shadow(1px 0 rgba(239, 68, 68, 0.6)) drop-shadow(-1px 0 rgba(34, 211, 238, 0.6)); }
+}
+
+/* L2: Worldview Corner Hardware */
+.card-corner-hardware {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.card-corner-hardware span {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+}
+
+.card-corner-hardware .hw-tl { top: 6px; left: 6px; }
+.card-corner-hardware .hw-tr { top: 6px; right: 6px; }
+.card-corner-hardware .hw-bl { bottom: 6px; left: 6px; }
+.card-corner-hardware .hw-br { bottom: 6px; right: 6px; }
+
+/* Orbital Deck: '+' optical crosshairs */
+html[data-worldview="orbital-deck"] .card-corner-hardware span::before,
+html[data-worldview="orbital-deck"] .card-corner-hardware span::after {
+  content: '';
+  position: absolute;
+  background: color-mix(in srgb, var(--node-energy, var(--accent)) 65%, transparent);
+}
+html[data-worldview="orbital-deck"] .card-corner-hardware span::before {
+  top: 4px; left: 0; width: 9px; height: 1px;
+}
+html[data-worldview="orbital-deck"] .card-corner-hardware span::after {
+  left: 4px; top: 0; width: 1px; height: 9px;
+}
+
+/* Horology Atelier: 4 brushed titanium micro-rivets */
+html[data-worldview="horology-atelier"] .card-corner-hardware span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #b7a892 48%, #5e5343 100%);
+  box-shadow: inset 0 0.5px 1px rgba(255, 255, 255, 0.8), 0 1px 1px rgba(0, 0, 0, 0.22);
+}
+
+/* Cyber Reactor: neon L-brackets */
+html[data-worldview="cyber-reactor"] .card-corner-hardware .hw-tl {
+  border-top: 2px solid var(--node-energy, var(--accent));
+  border-left: 2px solid var(--node-energy, var(--accent));
+}
+html[data-worldview="cyber-reactor"] .card-corner-hardware .hw-tr {
+  border-top: 2px solid var(--node-energy, var(--accent));
+  border-right: 2px solid var(--node-energy, var(--accent));
+}
+html[data-worldview="cyber-reactor"] .card-corner-hardware .hw-bl {
+  border-bottom: 2px solid var(--node-energy, var(--accent));
+  border-left: 2px solid var(--node-energy, var(--accent));
+}
+html[data-worldview="cyber-reactor"] .card-corner-hardware .hw-br {
+  border-bottom: 2px solid var(--node-energy, var(--accent));
+  border-right: 2px solid var(--node-energy, var(--accent));
+}
+
+/* L2: OS Geometric Watermark */
+.card-os-watermark {
+  position: absolute;
+  right: 6px;
+  bottom: 8px;
+  width: 102px;
+  height: 102px;
+  color: var(--node-energy, var(--accent));
+  opacity: 0.16;
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 0.35s ease, opacity 0.35s ease;
+}
+
+.v2-card:hover .card-os-watermark {
+  opacity: 0.25;
+  transform: scale(1.06) rotate(4deg);
+}
+
+/* L2: Etched DNA Plate */
+.dna-plate {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px dashed var(--border-hairline);
+}
+
+.dna-serial {
+  color: var(--node-energy, var(--accent));
+  font-weight: 700;
+}
+
+.dna-coord {
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dna-arch-tag {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(var(--node-energy-rgb, 56, 189, 248), 0.12);
+  color: var(--node-energy, var(--accent));
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* ---------- Layer 3: Telemetry Deck & 4 Chassis Archetypes ---------- */
+.telemetry-deck {
+  position: relative;
+  z-index: 2;
+  transform: translateZ(16px);
+  padding: 9px 10px;
+  border-radius: var(--radius-slot);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+
+html[data-theme="light"] .telemetry-deck,
+html[data-worldview="horology-atelier"]:not([data-theme="dark"]) .telemetry-deck {
+  box-shadow: 0 8px 18px -12px rgba(38, 30, 20, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+/* Archetype 1: Dual-Turbine */
+.turbine-row {
+  display: grid;
+  grid-template-columns: 72px 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.turbine-pod {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  margin: 0 auto;
+}
+
+.turbine-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.turbine-track {
+  fill: none;
+  stroke: var(--border-hairline);
+  stroke-width: 5.5;
+}
+
+.turbine-arc {
+  fill: none;
+  stroke: var(--node-energy, var(--accent));
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.turbine-arc.warn { stroke: var(--warn); }
+.turbine-arc.danger { stroke: var(--danger); }
+
+.turbine-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+
+.turbine-lbl {
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.turbine-disk-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* Archetype 2: Optical-Conduit */
+.conduit-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.conduit-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 8px;
+}
+
+.conduit-lbl {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.conduit-pipe {
+  position: relative;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.28);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+}
+
+.conduit-beam {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--node-energy-rgb, 56, 189, 248), 0.45),
+    var(--node-energy, var(--accent))
+  );
+  box-shadow: 0 0 10px rgba(var(--node-energy-rgb, 56, 189, 248), 0.65);
+  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.conduit-beam.warn { background: linear-gradient(90deg, rgba(245, 158, 11, 0.45), var(--warn)); }
+.conduit-beam.danger { background: linear-gradient(90deg, rgba(239, 68, 68, 0.5), var(--danger)); }
+
+.conduit-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+/* Archetype 3: Nano-Pod */
+.nano-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.nano-col {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(var(--node-energy-rgb, 56, 189, 248), 0.05);
+  border: 1px solid var(--border-hairline);
+}
+
+.nano-bars {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: 10px;
+  flex-shrink: 0;
+}
+
+.nano-seg {
+  height: 4px;
+  border-radius: 1.5px;
+  background: var(--border-hairline);
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.nano-seg.lit {
+  background: var(--node-energy, var(--accent));
+  box-shadow: 0 0 6px rgba(var(--node-energy-rgb, 56, 189, 248), 0.55);
+}
+
+.nano-seg.lit.warn { background: var(--warn); box-shadow: 0 0 6px rgba(245, 158, 11, 0.5); }
+.nano-seg.lit.danger { background: var(--danger); box-shadow: 0 0 6px rgba(239, 68, 68, 0.6); }
+
+.nano-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* Archetype 4: Reactor-Core */
+.reactor-row {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.reactor-core-wrap {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto;
+}
+
+.reactor-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.reactor-hex-bg {
+  fill: rgba(var(--node-energy-rgb, 56, 189, 248), 0.08);
+  stroke: rgba(var(--node-energy-rgb, 56, 189, 248), 0.35);
+  stroke-width: 1;
+}
+
+.reactor-inner-arc {
+  stroke-width: 4;
+  opacity: 0.85;
+}
+
+.reactor-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+}
+
+.reactor-cells {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.reactor-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.reactor-cell-val {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* ---------- KineticNumber Component (Zero Layout Jitter) ---------- */
+.kinetic-num {
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: color 0.25s ease, text-shadow 0.25s ease;
+}
+
+.kn-size-hero { font-size: 24px; font-weight: 800; }
+.kn-size-card { font-size: 14px; font-weight: 750; }
+.kn-size-compact { font-size: 12px; font-weight: 750; }
+.kn-size-inline { font-size: 12px; font-weight: 700; }
+
+.kn-digit-window {
+  display: inline-flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 1ch;
+  height: 1.2em;
+  line-height: 1.2em;
+  overflow: hidden;
+  position: relative;
+  vertical-align: middle;
+}
+
+.kn-digit-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: 100%;
+  line-height: 1.2em;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.kn-digit-cell {
+  height: 1.2em;
+  line-height: 1.2em;
+  width: 100%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.kn-static-char {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.2em;
+  line-height: 1.2em;
+}
+
+.kn-unit {
+  display: inline-flex;
+  align-items: center;
+  height: 1.2em;
+  line-height: 1.2em;
+  font-size: 0.78em;
+  opacity: 0.82;
+  margin-left: 2px;
+}
+
+.kn-flash-up {
+  color: var(--ok);
+  text-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
+}
+
+.kn-flash-down {
+  color: var(--info);
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+}
+
+/* Worldview-specific KineticNumber styling */
+html[data-worldview="horology-atelier"] .kn-digit-window {
+  background: linear-gradient(
+    180deg,
+    rgba(26, 24, 21, 0.14) 0%,
+    rgba(26, 24, 21, 0.06) 49%,
+    rgba(26, 24, 21, 0.18) 51%,
+    rgba(26, 24, 21, 0.09) 100%
+  );
+  border: 1px solid rgba(154, 107, 50, 0.24);
+  border-radius: 3px;
+  margin: 0 0.5px;
+  box-sizing: content-box;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+html[data-worldview="horology-atelier"][data-theme="dark"] .kn-digit-window {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.52) 0%,
+    rgba(0, 0, 0, 0.34) 49%,
+    rgba(0, 0, 0, 0.62) 51%,
+    rgba(0, 0, 0, 0.44) 100%
+  );
+  border-color: rgba(212, 164, 89, 0.28);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.72);
+}
+
+html[data-worldview="horology-atelier"] .kn-digit-window::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(92, 72, 46, 0.45);
+  pointer-events: none;
+}
+
+html[data-worldview="cyber-reactor"] .kinetic-num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  text-shadow: 0 0 8px rgba(var(--node-energy-rgb, 34, 211, 238), 0.55);
+}
+
+/* ---------- Drawer Worldview Cards ---------- */
+.worldview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.worldview-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: var(--radius-slot);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.18s ease;
+}
+
+.worldview-card:hover {
+  border-color: var(--accent);
+}
+
+.worldview-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.wv-swatch {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.wv-swatch-orbital-deck {
+  background: linear-gradient(135deg, #071326, #0f2848);
+  color: #38bdf8;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+.wv-swatch-horology-atelier {
+  background: linear-gradient(135deg, #f5f0e4, #dfd4be);
+  color: #8a5c24;
+  border-radius: 10px;
+  border: 2px solid rgba(154, 107, 50, 0.45);
+}
+
+.wv-swatch-cyber-reactor {
+  background: linear-gradient(135deg, #05080f, #1a0b24);
+  color: #22d3ee;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  border: 1px solid rgba(34, 211, 238, 0.65);
+}
+
+.wv-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.wv-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.wv-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* ---------- Detail Per-Node DNA Customizer ---------- */
+.v2-detail-hero {
+  position: relative;
+  overflow: hidden;
+  clip-path: var(--wv-clip, none);
+}
+
+.node-customizer {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-slot);
+  background: var(--surface-subtle);
+  border: 1px dashed var(--border-glass);
+}
+
+.node-customizer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.node-customizer-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.node-cust-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.node-arch-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- Power-Saving & Reduced Motion ---------- */
+html[data-fx="minimal"] .v2-card {
+  transform: none !important;
+  transition: border-color 0.2s ease !important;
+}
+
+html[data-fx="minimal"] .card-conic-sheen,
+html[data-fx="minimal"] .card-specular-glare,
+html[data-fx="minimal"] .card-ws-ripple,
+html[data-fx="minimal"] .card-alert-scanline,
+html[data-fx="minimal"] .sonar-ring {
+  display: none !important;
+}
+
+html[data-fx="minimal"] .kn-digit-strip {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2-card,
+  .kn-digit-strip,
+  .sonar-ring,
+  .topo-arc-alert,
+  .card-conic-sheen,
+  .card-alert-scanline {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* ---------- Mobile 360px / Touch Safeguards ---------- */
+@media (max-width: 720px) {
+  .v2-card {
+    transform: none !important;
+  }
+  .card-specular-glare,
+  .card-conic-sheen {
+    display: none;
+  }
+  .node-customizer-body {
+    grid-template-columns: 1fr;
+  }
+  .turbine-row {
+    grid-template-columns: 64px 64px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .turbine-pod {
+    width: 60px;
+    height: 60px;
+  }
+  .nano-grid {
+    gap: 6px;
+  }
+  .conduit-foot {
+    font-size: 9.5px;
+    flex-wrap: wrap;
+  }
+  .dna-plate {
+    font-size: 9px;
+  }
+}
+
+@media (max-width: 390px) {
+  .worldview-pill {
+    padding: 0 6px;
+  }
+  .turbine-row {
+    grid-template-columns: 58px 58px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .turbine-pod {
+    width: 56px;
+    height: 56px;
+  }
+  .reactor-row {
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .reactor-core-wrap {
+    width: 66px;
+    height: 66px;
+  }
+}
+
+.kn-int-group, .kn-dec-group { display: inline-flex; align-items: center; }
+.kn-dec-group { opacity: 0.88; font-size: 0.92em; }
+
+@media (min-width: 721px) {
+  .search-box {
+    min-width: 205px;
+  }
+}

@@ -1,7 +1,9 @@
-import { createApp } from 'vue';
-import App from './App.vue';
-import router from './router/index.js';
-import './styles/theme.css';
-import './styles/v3-spatial.css';
+import { getApiBases } from './services/apiBase.js';
 
-createApp(App).use(router).mount('#app');
+// Keep each theme's global styles and WebSocket lifecycle isolated.
+const params = new URLSearchParams(location.search);
+if (params.has('pulse') && (params.has('demo') || getApiBases().length === 1)) {
+  import('./pulse/main.js');
+} else {
+  import('./classic.js');
+}

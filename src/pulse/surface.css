@@ -1,0 +1,1952 @@
+.app {
+  --timeout: var(--rtt-high);
+  --rtt-low: #087952;
+  --rtt-mid: #a35d09;
+  --rtt-high: #c33046;
+  --ocean-blue: #386cc5;
+  --ocean-teal: #087f84;
+  --bg: #eef1f5;
+  --line: #dce3ec;
+  --soft: #5e6d81;
+  --green: #0a9871;
+  --teal: #008c81;
+  --purple: #8061d9;
+  --shadow:
+    0 10px 26px -17px #21365e35, 0 2px 3px #22395508, inset 0 1px 0 #ffffffa8;
+  --spring: cubic-bezier(0.2, 1.45, 0.35, 1);
+  background:
+    radial-gradient(ellipse 80% 540px at 14% -25px, #a4bcec4d, transparent),
+    radial-gradient(ellipse 55% 610px at 94% 0, #9ddcda39, transparent),
+    var(--bg);
+}
+.app[data-scheme="dark"] {
+  --rtt-low: #53dfaa;
+  --rtt-mid: #ffc06c;
+  --rtt-high: #ff8291;
+  --ocean-blue: #8bb9ff;
+  --ocean-teal: #5acec5;
+  --bg: #0c111a;
+  --panel: #171f2d;
+  --pale: #101724;
+  --line: #2a3546;
+  --shadow: 0 12px 30px -14px #0006, inset 0 1px #ffffff09;
+  background:
+    radial-gradient(ellipse 90% 580px at 24% -120px, #2444756e, transparent),
+    var(--bg);
+}
+.app header {
+  background: color-mix(in srgb, var(--panel) 76%, transparent);
+}
+.app .nav {
+  height: 60px;
+}
+.app main.wrap {
+  padding-top: 18px;
+}
+.mast,
+.geoSurface,
+.unitGrid,
+.instruments,
+.inside,
+.compareBar {
+  display: grid;
+  gap: 16px;
+}
+.mast {
+  grid-template-columns: minmax(0, 1.95fr) minmax(335px, 1fr);
+  position: relative;
+  z-index: 4;
+}
+.geoSurface,
+.networkOverview,
+.unit {
+  border-radius: 21px;
+  box-shadow: var(--shadow);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, var(--panel));
+  min-width: 0;
+  background: var(--panel);
+}
+.geoSurface {
+  grid-template-columns: minmax(181px, 0.4fr) minmax(0, 1fr);
+  padding: 12px;
+  gap: 12px;
+  background: linear-gradient(
+    120deg,
+    var(--panel),
+    color-mix(in srgb, var(--ocean-blue) 6%, var(--panel))
+  );
+}
+.fleetOverview {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 7px;
+}
+.fleetOverview .wave {
+  opacity: 0.28;
+  width: 105%;
+  height: 50%;
+  top: 4%;
+  right: -14%;
+  mask-image: linear-gradient(100deg, transparent 33%, black);
+}
+.fleetScore,
+.triage,
+.regionList button,
+.transfer,
+.transfer > div,
+.sampleSummary,
+.unitTitle,
+.unitState span,
+.instrument,
+.volume,
+.volume span,
+.routeCap span,
+.allocation > div,
+.billing,
+.statsFoot,
+.statsFoot span,
+.fact {
+  display: flex;
+  align-items: center;
+}
+.fleetScore {
+  gap: 8px;
+}
+.fleetScore strong {
+  font-size: clamp(40px, 3.5vw, 59px);
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+.fleetScore > span {
+  font-size: 18px;
+  color: var(--soft);
+}
+.orbit {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 52px;
+  height: 52px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--green);
+}
+.orbit svg,
+.dial > svg:first-child {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 4;
+  stroke: var(--line);
+}
+.orbit circle + circle,
+.dialFill {
+  stroke: currentColor;
+  stroke-linecap: round;
+  transition:
+    stroke-dasharray 0.68s cubic-bezier(0.24, 0.8, 0.21, 1),
+    stroke 0.3s;
+}
+.triage {
+  align-self: flex-start;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--bad);
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 9%, var(--panel));
+}
+.triage svg.lucide {
+  width: 13px;
+  height: 13px;
+}
+.regionList {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+}
+.regionList button {
+  justify-content: space-between;
+  padding: 5px 6px;
+  gap: 8px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.regionList button:hover {
+  background: var(--tint);
+}
+.regionList b {
+  margin-right: auto;
+}
+.regionList small {
+  min-width: 44px;
+  color: var(--soft);
+  text-align: right;
+}
+.geoSurface .v3-hero-map-block {
+  align-self: center;
+  min-width: 0;
+  --v3-surface-elevated: var(--panel);
+  --status-offline: var(--slate);
+}
+.geoSurface .v3-world-map-canvas {
+  margin: 0;
+  box-shadow:
+    inset 0 2px 6px #5e503a12,
+    0 1px 1px #ffffff30;
+}
+.geoSurface .v3-orbital-path:not(.is-animated) {
+  animation: none;
+}
+.v3-map-pin:is(:hover, .active) .v3-pin-halo {
+  transform: scale(1.5);
+  opacity: 0.8;
+}
+.v3-map-tooltip .status-danger {
+  color: var(--bad);
+}
+.networkOverview {
+  --blue: var(--ocean-blue);
+  --teal: var(--ocean-teal);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 11px;
+  padding: 19px 22px;
+  color: var(--ink);
+  background:
+    radial-gradient(
+      ellipse at 105% 0%,
+      color-mix(in srgb, var(--teal) 8%, transparent),
+      transparent 65%
+    ),
+    linear-gradient(
+      130deg,
+      var(--panel),
+      color-mix(in srgb, var(--blue) 4%, var(--panel))
+    );
+  box-shadow: var(--shadow);
+}
+.networkOverview .meta {
+  color: var(--soft);
+}
+.networkOverview .transfer {
+  justify-content: space-between;
+  gap: 6px;
+}
+.transfer > div {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.transfer span,
+.sampleSummary {
+  color: var(--soft);
+  font-size: 11px;
+}
+.transfer b {
+  font-size: 12px;
+}
+.proportion {
+  height: 4px;
+  overflow: hidden;
+  background: var(--teal);
+  border-radius: 4px;
+}
+.proportion i {
+  display: block;
+  background: var(--blue);
+  border-right: 2px solid var(--panel);
+  height: 100%;
+  transition: width 0.5s;
+}
+.sampleSummary {
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.app .toolbar {
+  margin: 17px 0 14px;
+  position: relative;
+  z-index: 2;
+}
+.app .tools > * {
+  box-shadow: 0 2px 5px #1c375608;
+}
+.expandAll[aria-pressed="true"] {
+  color: var(--blue);
+}
+.app .tools .search {
+  width: 160px;
+}
+.app .tools {
+  flex-wrap: wrap;
+}
+.app .tabs button:after {
+  bottom: 0;
+}
+.app .switch button {
+  transition:
+    transform 0.4s var(--spring),
+    background 0.25s;
+}
+.app .switch button:active,
+.unit button:active {
+  transform: scale(0.89);
+}
+.unitGrid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+.unit {
+  --state: var(--green);
+  --pad: 16px;
+  position: relative;
+  padding: var(--pad);
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 12px;
+  background:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--state) 5%, var(--panel)),
+      transparent 32%
+    ),
+    var(--panel);
+  transition:
+    transform 0.42s var(--spring),
+    box-shadow 0.32s,
+    border-color 0.3s;
+  container-type: inline-size;
+}
+[data-signal="loss1"],
+[data-signal="otherLoss"] {
+  --signal: var(--rtt-mid);
+  --beats: oneBeat;
+}
+[data-signal="loss2"] {
+  --signal: var(--rtt-mid);
+  --beats: twoBeats;
+}
+[data-signal="loss3"] {
+  --signal: var(--rtt-high);
+  --beats: threeBeats;
+}
+[data-signal="timeout"],
+.unit.hasTimeout {
+  --signal: var(--rtt-high);
+}
+[data-signal="timeout"] {
+  --beats: signalGap;
+}
+[data-signal="slow"] {
+  --signal: var(--rtt-high);
+  --beats: signalDrift;
+}
+[data-signal="load"] {
+  --signal: var(--warn);
+  --beats: signalDrift;
+}
+.unit[data-signal]:not([data-signal="online"]):not([data-signal="offline"]) {
+  --state: var(--signal);
+  border-color: color-mix(in srgb, var(--signal) 34%, var(--line));
+}
+.unit[data-signal="loss3"] .loss,
+.detail[data-signal="loss3"] .loss {
+  border-color: color-mix(in srgb, var(--signal) 42%, var(--panel));
+}
+[data-signal^="loss"] .metricPanel.loss {
+  --chart: var(--signal);
+  background: color-mix(in srgb, var(--signal) 5%, var(--panel));
+}
+[data-signal] .loss .metricLine.impaired .routeLabel {
+  font-weight: 700;
+  color: var(--signal);
+}
+[data-signal] .loss .metricLine.impaired {
+  background: color-mix(in srgb, var(--signal) 8%, transparent);
+}
+[data-signal] .loss .metricLine.impaired b {
+  color: var(--signal);
+}
+[data-signal] .loss .metricLine.impaired.m3 b {
+  color: var(--rtt-high);
+}
+[data-signal] .loss .metricLine:not(.impaired).m0 b {
+  color: var(--rtt-low);
+}
+[data-signal] .loss .metricLine:not(.impaired).m0 {
+  --chart: var(--green);
+}
+.unit[data-signal="online"]:not(.still) .insignia i {
+  animation: liveRing 3.6s ease-in-out infinite;
+}
+.unit[data-signal]:not(.still):before {
+  animation: var(--beats, none) 3.6s ease-in-out infinite;
+  transform-origin: left;
+}
+.unit[data-signal="loss2"]:before {
+  width: 74px;
+  background: linear-gradient(
+    90deg,
+    var(--signal) 47%,
+    transparent 47% 53%,
+    var(--signal) 53%
+  );
+}
+.unit[data-signal="loss3"]:before {
+  width: 110px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--signal) 0 34px,
+    transparent 34px 38px
+  );
+}
+.unit[data-signal="timeout"]:before {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--signal) 0 6px,
+    transparent 6px 10px
+  );
+}
+[data-signal] .signalBadge {
+  position: relative;
+  isolation: isolate;
+}
+.detail .signalBadge {
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--signal) 10%, var(--panel));
+  color: var(--signal);
+  font-size: 12px;
+}
+[data-signal]:not(.still) .signalBadge:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, currentColor 17%, transparent),
+    0 0 14px color-mix(in srgb, currentColor 29%, transparent);
+  opacity: 0;
+  animation: var(--beats, none) 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.lossBeats {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  height: 11px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+.lossBeats i {
+  height: 9px;
+  width: 3px;
+  border-radius: 2px;
+  background: currentColor;
+}
+[data-signal]:not(.still) .lossBeats i {
+  animation: upBeat 3.6s ease-out infinite;
+}
+.lossBeats i:nth-child(2) {
+  animation-delay: 0.45s !important;
+}
+.lossBeats i:nth-child(3) {
+  animation-delay: 0.9s !important;
+}
+.unit.still .insignia i {
+  animation: none;
+}
+@keyframes upBeat {
+  0%,
+  16%,
+  100% {
+    transform: scaleY(0.7);
+  }
+  6% {
+    transform: scaleY(1.4);
+  }
+}
+@keyframes oneBeat {
+  0%,
+  32%,
+  100% {
+    opacity: 0.26;
+    transform: scaleX(0.94);
+  }
+  12% {
+    opacity: 1;
+    transform: scaleX(1.05);
+  }
+}
+@keyframes twoBeats {
+  0%,
+  13%,
+  29%,
+  100% {
+    opacity: 0.25;
+    transform: scaleX(0.94);
+  }
+  6%,
+  19% {
+    opacity: 1;
+    transform: scaleX(1.05);
+  }
+}
+@keyframes threeBeats {
+  0%,
+  13%,
+  26%,
+  41%,
+  100% {
+    opacity: 0.24;
+    transform: scaleX(0.94);
+  }
+  6%,
+  19%,
+  32% {
+    opacity: 1;
+    transform: scaleX(1.05);
+  }
+}
+@keyframes liveRing {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 18%, transparent);
+  }
+}
+@keyframes signalGap {
+  0%,
+  38%,
+  76%,
+  100% {
+    opacity: 0.2;
+  }
+  40%,
+  73% {
+    opacity: 0.95;
+  }
+}
+@keyframes signalDrift {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: scaleX(0.86);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.1);
+  }
+}
+.unit.level2 {
+  --state: var(--warn);
+}
+.unit.level3,
+.unit.level4 {
+  --state: var(--bad);
+}
+.app .unit.level4 {
+  border-color: color-mix(in srgb, var(--bad) 60%, var(--panel));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--bad) 9%, var(--panel)),
+    var(--panel) 53%
+  );
+  box-shadow:
+    inset 3px 0 0 var(--bad),
+    var(--shadow);
+}
+.unit.level4 .unitState strong,
+.app .tabs .offlineTab b {
+  background: #bc2641;
+  color: #fff;
+}
+.unit.level4 .unitState strong {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.app .tabs .offlineTab,
+.lastReport {
+  color: var(--rtt-high);
+}
+.lastReport {
+  font-size: 11px;
+  font-weight: 650;
+  margin: 0 0 6px;
+  line-height: 1.45;
+}
+.offlineAlert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--bad) 7%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--bad) 30%, var(--panel));
+  color: var(--rtt-high);
+  font-size: 13px;
+}
+.offlineAlert strong,
+.offlineAlert > svg,
+.offlineAlert button {
+  flex: none;
+}
+.offlineAlert span {
+  color: var(--ink);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.offlineAlert button {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 650;
+  gap: 2px;
+}
+.unit.level4 .flowDot {
+  box-shadow: none;
+}
+.unit .insignia:has(img) {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  height: auto;
+  aspect-ratio: 4/3;
+  padding: 0;
+  box-shadow: 0 2px 4px #2037511a;
+  border-radius: 6px;
+}
+.insignia img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  object-fit: contain;
+}
+.insignia i.away {
+  animation: offlineSignal 2.8s ease-out infinite;
+}
+@keyframes offlineSignal {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--bad) 55%, transparent);
+  }
+  70%,
+  to {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+@media (max-width: 740px) {
+  .app .toolbar .tabs {
+    width: 100%;
+    gap: 4px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .app .toolbar .tabs button {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .offlineAlert {
+    padding: 8px 10px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .offlineAlert span,
+  .offlineAlert button {
+    font-size: 11px;
+  }
+}
+
+/* A continuous bevel, a recessed face and a distinct lower lip. */
+.app {
+  --rim-lit: #fff;
+  --rim-shade: #bac8da;
+  --rim-edge: #aabace;
+  --lip: #c4d1df;
+  --case-face: #fbfcff;
+  --case-top: #fff;
+  --case-floor: #edf2f8;
+  --inset-face: #eef3f9;
+  --case-occlusion: #2144681f;
+  --case-glint: #ffffffee;
+  --case-shadow: #17385e25;
+  --case-depth: #172d4940;
+}
+.app[data-scheme="dark"] {
+  --rim-lit: #607089;
+  --rim-shade: #263548;
+  --rim-edge: #35455c;
+  --lip: #101923;
+  --case-face: #1a2433;
+  --case-top: #273449;
+  --case-floor: #161f2d;
+  --inset-face: #111c2a;
+  --case-occlusion: #05091085;
+  --case-glint: #ffffff17;
+  --case-shadow: #0007;
+  --case-depth: #0009;
+}
+.app .unitGrid {
+  row-gap: 21px;
+}
+.app .unitGrid .unit {
+  --lift: 0px;
+  --edge-color: color-mix(in srgb, var(--state) 9%, var(--rim-edge));
+  border: 1.5px solid transparent;
+  isolation: isolate;
+  background:
+    radial-gradient(
+        ellipse 90% 125px at 5% 0%,
+        color-mix(in srgb, var(--state) 8%, transparent),
+        transparent
+      )
+      padding-box,
+    linear-gradient(
+        170deg,
+        var(--case-top),
+        var(--case-face) 27%,
+        var(--case-face) 74%,
+        var(--case-floor)
+      )
+      padding-box,
+    linear-gradient(
+        145deg,
+        var(--rim-lit),
+        var(--rim-shade) 32%,
+        var(--edge-color) 64%,
+        var(--rim-shade)
+      )
+      border-box;
+  box-shadow:
+    inset 0 1px 0 var(--case-glint),
+    inset 0 -2px 2px var(--case-occlusion),
+    0 1px 0 0 var(--rim-shade),
+    0 4px 0 -1px var(--lip),
+    0 5px 1px -1px var(--rim-edge),
+    0 8px 9px -5px var(--case-depth),
+    0 calc(13px + var(--lift)) 24px -11px var(--case-shadow);
+}
+.app .unitGrid .unit:after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: 4px;
+  border: 1px solid var(--case-glint);
+  border-bottom-color: var(--case-occlusion);
+  border-radius: 17px;
+  z-index: -1;
+  background: linear-gradient(145deg, var(--case-glint), transparent 29%) 0
+    0/100% 1px no-repeat;
+}
+.app :is(.compactMode, .tableMode) .unitGrid .unit:after {
+  border-radius: 11px;
+}
+.app .unitGrid .unit[data-signal^="loss"] {
+  --edge-color: color-mix(in srgb, var(--state) 45%, var(--rim-edge));
+}
+.app .unitGrid .unit.level4 {
+  --edge-color: var(--rtt-high);
+  --rim-shade: color-mix(in srgb, var(--bad) 60%, var(--line));
+  --case-top: color-mix(in srgb, var(--bad) 10%, var(--panel));
+  --lip: color-mix(in srgb, var(--bad) 38%, var(--case-floor));
+}
+.app .unitGrid .unit.level4:after {
+  border-left: 3px solid var(--bad);
+  border-color: color-mix(in srgb, var(--bad) 55%, var(--panel));
+}
+@media (min-width: 741px) {
+  .cardMode .unit .unitTitle {
+    min-height: 70px;
+  }
+  .compactMode .unit .unitTitle {
+    min-height: 66px;
+  }
+}
+.unit .unitTitle {
+  min-height: 53px;
+  padding: 2px 1px 9px;
+  border-bottom: 1px solid var(--case-occlusion);
+  box-shadow: 0 1px 0 var(--case-glint);
+}
+.unit .unitState strong {
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  box-shadow: inset 0 1px 0 var(--case-glint);
+}
+.unit .dial {
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 45% 25%,
+    var(--case-top),
+    var(--inset-face)
+  );
+  box-shadow:
+    inset 0 2px 3px var(--case-occlusion),
+    0 1.5px 1px var(--case-glint),
+    0 0 0 1px var(--case-occlusion);
+}
+.unit .dial svg.lucide {
+  filter: drop-shadow(
+    0 1px 2px color-mix(in srgb, var(--tone) 22%, transparent)
+  );
+}
+.unit :is(.unitFlow, .metricPanel, .timeRail) {
+  box-shadow:
+    inset 0 2px 4px -1px var(--case-occlusion),
+    0 1px 0 var(--case-glint);
+  border: 1px solid var(--case-occlusion);
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--ocean-blue) 4%, var(--inset-face)),
+    var(--inset-face)
+  );
+}
+.unit .metricPanel.loss {
+  background: linear-gradient(
+    140deg,
+    color-mix(in srgb, var(--green) 4%, var(--inset-face)),
+    var(--inset-face)
+  );
+}
+.unit .timeRail {
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--case-face) 52%, var(--inset-face));
+}
+.unit .statsFoot {
+  border-top-color: var(--case-occlusion);
+  box-shadow: inset 0 1px 0 var(--case-glint);
+}
+.unit .statsFoot button {
+  padding: 4px 7px;
+  background: linear-gradient(var(--case-top), var(--case-floor));
+  border-radius: 7px;
+  box-shadow:
+    inset 0 1px 0 var(--case-glint),
+    0 1px 1px var(--case-occlusion),
+    0 0 0 1px var(--case-occlusion);
+}
+.unit .statsFoot button:active {
+  box-shadow: inset 0 2px 4px var(--case-occlusion);
+}
+@media (hover: hover) {
+  .app .unitGrid .unit:hover {
+    --lift: 6px;
+    --edge-color: color-mix(in srgb, var(--state) 54%, var(--rim-edge));
+  }
+}
+@media (min-width: 1100px) {
+  .tableMode .unit .unitTitle {
+    border: 0;
+    box-shadow: none;
+    padding-bottom: 0;
+  }
+  .app .tableMode .unitGrid {
+    row-gap: 13px;
+  }
+}
+.app .compactMode .unitGrid {
+  row-gap: 15px;
+}
+.unit:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 23px;
+  width: 40px;
+  height: 3px;
+  background: var(--state);
+  border-radius: 0 0 4px 4px;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--state) 26%, transparent);
+}
+.unit:hover,
+.unit:focus-within {
+  z-index: 1;
+  border-color: color-mix(in srgb, var(--state) 35%, var(--line));
+  box-shadow:
+    0 13px 30px -15px #152e534d,
+    0 2px 7px #273c640d,
+    inset 0 1px #ffffff22;
+}
+@media (hover: hover) {
+  .unit:hover {
+    transform: translateY(-3px);
+  }
+  .unit:hover .insignia {
+    transform: translateY(-1px) rotate(-4deg) scale(1.055);
+  }
+  .unit:hover .go {
+    transform: translateX(2px);
+    color: var(--blue);
+  }
+}
+.unitTitle {
+  gap: 10px;
+  min-width: 0;
+}
+.insignia {
+  position: relative;
+  flex: none;
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  letter-spacing: 0.02em;
+  font-weight: 750;
+  border-radius: 13px;
+  background: linear-gradient(145deg, #374d6e, #122238);
+  color: white;
+  border: 1px solid #5b749145;
+  box-shadow:
+    0 3px 6px #13294423,
+    inset 0 1px 1px #ffffff3b;
+  transition: transform 0.52s var(--spring);
+}
+.insignia i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--green);
+  border: 2px solid var(--panel);
+  border-radius: 100%;
+  bottom: -2px;
+  right: -3px;
+}
+.insignia i.away {
+  background: var(--bad);
+}
+.unitName {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.unitName h3 {
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+}
+.unitName span,
+.unitState span,
+.instrument span,
+.billing,
+.volume,
+.statsFoot,
+.fact span,
+.allocation small {
+  font-size: 11px;
+  color: var(--soft);
+}
+.unitName span {
+  display: block;
+  line-height: 1.45;
+  margin-top: 3px;
+}
+.unitState {
+  max-width: 35%;
+  text-align: right;
+}
+.unitState strong {
+  color: var(--state);
+  font-size: 11px;
+  display: inline-block;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--state) 10%, var(--panel));
+}
+.unitState span {
+  margin-top: 3px;
+  gap: 4px;
+  justify-content: end;
+  white-space: nowrap;
+}
+.unit svg.lucide {
+  width: 13px;
+  height: 13px;
+}
+.unit .go {
+  transition: transform 0.42s var(--spring);
+  color: var(--slate);
+}
+.instruments {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  align-items: stretch;
+}
+.instrument {
+  gap: 7px;
+  justify-content: center;
+}
+.instrument > div + div {
+  display: grid;
+  gap: 1px;
+}
+.instrument small {
+  color: var(--soft);
+}
+.instrument b {
+  font-size: 15px;
+  letter-spacing: -0.025em;
+}
+.instrument span {
+  font-size: 10px;
+}
+.dial {
+  width: 42px;
+  height: 42px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--tone);
+  flex: none;
+}
+.dial svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.dialBase {
+  stroke: color-mix(in srgb, var(--tone) 13%, var(--panel));
+}
+.dialFill {
+  stroke: var(--tone);
+  transition:
+    stroke-dasharray 0.68s cubic-bezier(0.22, 0.85, 0.2, 1),
+    stroke 0.3s;
+}
+.instrument:hover .dial svg.lucide {
+  animation: tapPop 0.56s var(--spring);
+}
+.unitFlow {
+  padding: 10px 12px 8px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--line) 63%, transparent);
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--blue) 5%, var(--panel)),
+    color-mix(in srgb, var(--teal) 5%, var(--panel))
+  );
+  box-shadow: inset 0 2px 4px #12294906;
+  min-width: 0;
+}
+.volume,
+.allocation > div,
+.statsFoot,
+.billing {
+  justify-content: space-between;
+  gap: 6px;
+}
+.volume {
+  margin-top: 6px;
+}
+.volume span,
+.statsFoot span,
+.routeCap span {
+  gap: 4px;
+}
+.volume span:first-child svg {
+  color: var(--blue);
+}
+.volume span:last-child svg {
+  color: var(--teal);
+}
+.connections {
+  display: grid;
+  gap: 3px;
+  align-content: center;
+}
+.routeCap,
+.routeLine {
+  display: grid;
+  grid-template-columns: minmax(57px, 0.75fr) minmax(60px, 2fr) 62px 52px;
+  align-items: center;
+  column-gap: 7px;
+  text-align: right;
+  font-size: 12px;
+  padding: 0 4px;
+}
+.routeCap {
+  color: var(--soft);
+  margin-bottom: 1px;
+}
+.routeCap span {
+  font-weight: 600;
+  color: var(--ink);
+}
+.routeCap svg {
+  color: var(--teal);
+}
+.routeCap small:nth-last-child(3) {
+  text-align: center;
+}
+.routeCap small:nth-last-child(2),
+.routeLine b {
+  grid-column: 3;
+}
+.routeLine {
+  border-radius: 6px;
+  min-height: 23px;
+}
+.routeLine:hover {
+  background: var(--pale);
+}
+.routeLabel {
+  font-size: 12px;
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.routeLine b {
+  font-size: 12px;
+  font-weight: 530;
+}
+.routeLine em {
+  font-weight: 650;
+  color: var(--green);
+}
+.routeLine.severity-1 em,
+.routeLine.severity-2 em {
+  color: var(--warn);
+}
+.routeLine.severity-3 em {
+  color: var(--bad);
+}
+.routeLine.severity-3,
+.routeLine.severity-2 {
+  background: color-mix(in srgb, var(--bad) 6%, var(--panel));
+}
+.routeLine.severity-2 {
+  background: color-mix(in srgb, var(--warn) 7%, var(--panel));
+}
+.routeLine.plain .routeLabel {
+  grid-column: 1/3;
+}
+.segments {
+  position: relative;
+  gap: 2px;
+  height: 21px;
+  align-items: end;
+  padding: 2px 0;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.segments i {
+  flex: 1;
+  min-width: 0;
+  height: var(--h);
+  background: var(--green);
+  opacity: 0.65;
+  border-radius: 2px;
+  transition:
+    height 0.52s var(--spring),
+    opacity 0.28s,
+    background 0.28s;
+}
+.segments i.seg1 {
+  background: #ddb852;
+}
+.segments i.seg2 {
+  background: #ea932b;
+  opacity: 0.9;
+}
+.segments i.seg3 {
+  background: var(--bad);
+  opacity: 0.9;
+}
+.segments i.seg-1 {
+  background: var(--slate);
+  opacity: 0.4;
+}
+.segments i.here {
+  opacity: 1;
+  box-shadow: 0 0 0 1px var(--ink);
+  transform: scaleY(1.15);
+}
+.routeTip {
+  white-space: nowrap;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + 2px);
+  background: var(--ink);
+  color: var(--panel);
+  border-radius: 6px;
+  padding: 5px 8px;
+  z-index: 3;
+  font-size: 11px;
+  pointer-events: none;
+  box-shadow: var(--shadow);
+}
+.allocation > div {
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+.allocation strong {
+  margin-left: auto;
+}
+.budget {
+  height: 5px;
+  background: var(--line);
+  margin-top: 7px;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.budget i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.6s ease;
+}
+.unit .billing {
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: -2px;
+  min-width: 0;
+}
+.timeRail {
+  display: flex;
+  flex: 1 0 100%;
+  padding: 8px 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ocean-blue) 4%, var(--panel));
+  font-variant-numeric: tabular-nums;
+}
+.timeRail > div {
+  flex: 1 1 auto;
+  text-align: center;
+  display: grid;
+  gap: 3px;
+  line-height: 1.45;
+}
+.timeRail > div + div {
+  border-left: 1px solid var(--line);
+}
+.timeRail span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--soft);
+}
+.timeRail svg.lucide {
+  width: 12px;
+  height: 12px;
+}
+.timeRail b {
+  font-size: 11.5px;
+  color: var(--ink);
+  font-weight: 610;
+}
+.unit .unitState .avgRtt,
+.regionList small {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+@container (max-width:350px) {
+  .timeRail b {
+    font-size: 10.5px;
+  }
+  .timeRail span {
+    font-size: 10px;
+  }
+}
+@media (min-width: 1100px) {
+  .tableMode .timeRail {
+    display: grid;
+    gap: 3px;
+    padding: 6px 8px;
+  }
+  .tableMode .timeRail > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 0;
+    gap: 4px;
+  }
+  .tableMode .timeRail b {
+    font-size: 11px;
+  }
+}
+.networkOverview .bigFlow .flowDot {
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 12%, transparent);
+}
+.networkOverview .flowLabels b {
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.networkOverview .transfer b {
+  font-size: 13px;
+}
+.networkOverview .proportion {
+  opacity: 0.85;
+}
+.statsFoot {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  flex-wrap: wrap;
+}
+.statsFoot button {
+  gap: 4px;
+  font-weight: 600;
+  font-size: 11px;
+}
+.statsFoot button svg:last-child {
+  transition: transform 0.46s var(--spring);
+}
+.expanded .statsFoot button svg:last-child {
+  transform: rotate(180deg);
+}
+.unitExpand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.42s cubic-bezier(0.18, 0.83, 0.24, 1);
+  margin-top: -12px;
+  grid-column: 1/-1;
+}
+.expanded .unitExpand {
+  grid-template-rows: 1fr;
+}
+.unitExpand > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.inside {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 14px 1px 0;
+  gap: 8px 14px;
+}
+.fact {
+  flex-direction: column;
+  align-items: start;
+  overflow-wrap: anywhere;
+  gap: 2px;
+  font-size: 12px;
+}
+.fact b {
+  font-weight: 550;
+}
+.historyButton {
+  grid-column: 1/-1;
+  background: var(--tint);
+  padding: 9px;
+  border-radius: 10px;
+  font-weight: 600;
+  color: var(--blue);
+}
+.compareBar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  grid-template-columns: repeat(8, 1fr);
+  background: var(--panel);
+  padding: 6px;
+  border-radius: 12px;
+  margin-bottom: 9px;
+  box-shadow: var(--shadow);
+}
+.compareBar button {
+  font-size: 12px;
+  padding: 6px;
+  border-radius: 7px;
+}
+.unitGrid > .nodes-enter-active {
+  animation: nodeIn 0.51s cubic-bezier(0.17, 0.88, 0.32, 1.09) var(--delay) both;
+}
+.unitGrid > .nodes-move {
+  transition: transform 0.48s cubic-bezier(0.18, 0.85, 0.25, 1.03);
+}
+.unitGrid > .nodes-leave-active {
+  display: none;
+}
+.linkNote {
+  color: var(--soft);
+  font-size: 12px;
+  margin: -3px 0 12px;
+  line-height: 1.6;
+}
+.metricGuide,
+.metricGuide span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.metricGuide {
+  color: var(--soft);
+  font-size: 11px;
+  gap: 5px 22px;
+  margin: 0 3px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.metricGuide b {
+  font-weight: 600;
+  color: var(--rtt-mid);
+}
+.metricGuide b:first-of-type {
+  color: var(--rtt-low);
+}
+.metricGuide b:last-of-type {
+  color: var(--rtt-high);
+}
+.metricGuide .localHint {
+  margin-left: auto;
+}
+.instrument b,
+.quick .readout,
+.allocation span,
+.metricLine b,
+.avgRtt {
+  transition: color 0.26s ease;
+  font-variant-numeric: tabular-nums;
+}
+.app .hint {
+  flex-wrap: wrap;
+}
+.compactMode .unitGrid {
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(325px, 100%), 1fr));
+}
+.compactMode .unit {
+  --pad: 12px;
+  row-gap: 8px;
+  border-radius: 15px;
+}
+.compactMode .unitExpand {
+  margin-top: -8px;
+}
+.compactMode .flowGraph {
+  height: 26px;
+}
+.compactMode .dial {
+  width: 33px;
+  height: 33px;
+}
+.compactMode .instrument {
+  gap: 4px;
+}
+.compactMode .unitName h3 {
+  font-size: 15px;
+}
+.compactMode .unitFlow {
+  padding: 7px 10px;
+}
+.compactMode .routeLine {
+  min-height: 20px;
+}
+.compactMode .statsFoot {
+  padding-top: 7px;
+}
+@keyframes nodeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.978);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tapPop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(0.8);
+  }
+  63% {
+    transform: scale(1.23);
+  }
+}
+@container (max-width:345px) {
+  .unitTitle {
+    gap: 7px;
+  }
+  .unit .go {
+    display: none;
+  }
+  .dial {
+    width: 32px;
+    height: 32px;
+  }
+  .instrument {
+    gap: 4px;
+  }
+  .instrument b {
+    font-size: 14px;
+  }
+  .unitFlow {
+    padding: 8px;
+  }
+  .routeCap,
+  .routeLine {
+    column-gap: 5px;
+    grid-template-columns: 60px minmax(45px, 1fr) 54px 48px;
+  }
+  .statsFoot {
+    font-size: 10px;
+  }
+  .statsFoot button {
+    font-size: 10px;
+  }
+  .unitName h3 {
+    font-size: 16px;
+  }
+  .unit .statsFoot svg:first-child {
+    display: none;
+  }
+  .volume small {
+    font-size: 10px;
+  }
+}
+@media (min-width: 1100px) {
+  .tableMode .unitGrid {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .tableMode .unit {
+    grid-template-columns:
+      minmax(165px, 1.1fr) minmax(240px, 1.45fr) minmax(202px, 1.12fr)
+      minmax(250px, 1.43fr);
+    grid-template-areas: "name instruments flow link" "billing allocation stats link" "expand expand expand expand";
+    gap: 8px 16px;
+    align-items: center;
+    padding: 12px 16px;
+    border-radius: 14px;
+  }
+  .tableMode .unitTitle {
+    grid-area: name;
+  }
+  .tableMode .instruments {
+    grid-area: instruments;
+  }
+  .tableMode .unitFlow {
+    grid-area: flow;
+    padding: 5px 8px;
+  }
+  .tableMode .connections {
+    grid-area: link;
+  }
+  .tableMode .allocation {
+    grid-area: allocation;
+  }
+  .tableMode .billing {
+    grid-area: billing;
+  }
+  .tableMode .statsFoot {
+    grid-area: stats;
+    padding: 0;
+    border: 0;
+  }
+  .tableMode .unitExpand {
+    grid-area: expand;
+    margin-top: -8px;
+  }
+  .tableMode .flowGraph {
+    height: 25px;
+  }
+  .tableMode .inside {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .tableMode .dial {
+    width: 31px;
+    height: 31px;
+  }
+  .tableMode .instrument {
+    gap: 4px;
+  }
+  .tableMode .go,
+  .tableMode .statsFoot svg:first-child {
+    display: none;
+  }
+  .tableMode .routeCap,
+  .tableMode .routeLine {
+    grid-template-columns: 56px minmax(46px, 1fr) 53px 47px;
+    gap: 5px;
+  }
+  .tableMode .volume {
+    font-size: 10px;
+  }
+  .tableMode .flowLabels span {
+    display: none;
+  }
+  .tableMode .unitName h3 {
+    font-size: 15px;
+  }
+  .tableMode .unitName span {
+    font-size: 10px;
+  }
+  .tableMode .unitTitle {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tableMode .statsFoot {
+    font-size: 10px;
+  }
+  .tableMode .insignia {
+    width: 31px;
+    height: 31px;
+    font-size: 12px;
+  }
+  .tableMode .statsFoot button {
+    font-size: 10px;
+  }
+}
+@media (max-width: 1160px) {
+  .unitGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .mast {
+    grid-template-columns: 1.8fr 1fr;
+    gap: 12px;
+  }
+  .networkOverview {
+    padding: 16px;
+    gap: 9px;
+  }
+  .geoSurface {
+    gap: 7px;
+    padding: 9px;
+  }
+  .regionList button {
+    padding: 4px;
+  }
+  .fleetOverview {
+    gap: 5px;
+  }
+  .transfer > div {
+    display: grid;
+    gap: 2px;
+  }
+  .app .tools .search {
+    width: 135px;
+  }
+}
+@media (max-width: 980px) {
+  .mast {
+    grid-template-columns: 1fr;
+  }
+  .geoSurface {
+    grid-template-columns: minmax(186px, 0.42fr) 1fr;
+  }
+  .networkOverview {
+    display: grid;
+    grid-template-columns: 1fr 1.45fr;
+    gap: 9px 20px;
+    align-items: center;
+  }
+  .networkOverview .flow {
+    grid-column: 2;
+    grid-row: 1/5;
+  }
+  .networkOverview .flowGraph {
+    height: 58px;
+  }
+  .networkOverview .meta {
+    font-size: 10px;
+  }
+  .app .toolbar {
+    gap: 6px;
+  }
+  .app .tools {
+    width: 100%;
+  }
+  .app .tools .search {
+    flex: 1;
+  }
+  .unitGrid {
+    gap: 11px;
+  }
+  .unit {
+    --pad: 13px;
+  }
+  .compareBar {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+}
+@media (max-width: 740px) {
+  .unitGrid {
+    grid-template-columns: 1fr;
+  }
+  .app .wrap {
+    width: 94%;
+  }
+  .app main.wrap {
+    padding-top: 10px;
+  }
+  .app .nav {
+    height: 52px;
+  }
+  .mast {
+    gap: 10px;
+  }
+  .geoSurface {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    border-radius: 17px;
+  }
+  .fleetOverview {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 6px 9px;
+    padding: 2px 4px;
+  }
+  .fleetScore {
+    gap: 5px;
+  }
+  .fleetScore strong {
+    font-size: 29px;
+  }
+  .fleetScore > span {
+    font-size: 14px;
+  }
+  .orbit {
+    width: 34px;
+    height: 34px;
+    font-size: 9px;
+    margin-left: 3px;
+  }
+  .triage {
+    font-size: 10px;
+    align-self: center;
+    padding: 5px;
+    gap: 3px;
+  }
+  .fleetOverview .wave {
+    width: 70%;
+    top: 0;
+    height: 100%;
+    opacity: 0.19;
+  }
+  .regionList {
+    grid-column: 1/-1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 3px;
+    margin-top: 1px;
+  }
+  .regionList button {
+    font-size: 10px;
+    gap: 4px;
+    padding: 3px;
+  }
+  .regionList small {
+    font-size: 10px;
+    min-width: 0;
+  }
+  .networkOverview {
+    grid-template-columns: 1fr 1fr;
+    padding: 12px 15px;
+    gap: 7px;
+    border-radius: 16px;
+  }
+  .networkOverview .flow {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .networkOverview .flowGraph {
+    height: 38px;
+    margin-top: 5px;
+  }
+  .networkOverview .caption,
+  .transfer,
+  .proportion,
+  .sampleSummary {
+    grid-column: 1/-1;
+  }
+  .networkOverview .flowLabels > div {
+    display: flex;
+    font-size: 11px;
+  }
+  .bigFlow b {
+    font-size: 15px;
+  }
+  .transfer > div {
+    display: flex;
+    gap: 5px;
+  }
+  .networkOverview .meta {
+    font-size: 11px;
+  }
+  .networkOverview .sampleSummary {
+    font-size: 10px;
+  }
+  .app .toolbar {
+    margin: 8px 0 12px;
+  }
+  .app .tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .app .tools .search {
+    width: 100%;
+    grid-column: 1/3;
+  }
+  .app .tools .expandAll {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .app .tools .switch {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .app .tools .sort {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .app .tools .select:not(.sort) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .app .tools > select {
+    grid-row: 3;
+  }
+  .app .tools > select {
+    grid-column: 1/-1;
+  }
+  .app .tools .select {
+    padding: 0 5px;
+    gap: 2px;
+  }
+  .app .select select {
+    width: 100%;
+    max-width: 100%;
+    font-size: 11px;
+  }
+  .app .switch button {
+    padding: 0 7px;
+  }
+  .unit {
+    --pad: 14px;
+  }
+  .geoSurface .v3-map-tooltip {
+    max-width: 185px;
+    min-width: 150px;
+  }
+  .geoSurface .v3-map-tt-head > span:first-child {
+    display: none;
+  }
+  .app .unitGrid {
+    gap: 12px;
+  }
+  .compareBar button {
+    font-size: 11px;
+  }
+  .app .v3-map-pin text {
+    font-size: 14px;
+  }
+}
+.app .quick {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(310px, 2fr);
+}
+.app .quick .flow.box {
+  padding: 10px 16px;
+  display: block;
+}
+.app .quick .flowGraph {
+  height: 33px;
+}
+.app .quick .flowLabels b {
+  font-size: 13px;
+  margin: 0;
+}
+.app .quick .flowCursor small {
+  color: var(--panel);
+}
+.app .quick .flowLabels span {
+  font-size: 11px;
+}
+.app .quick .flowDot {
+  margin: 0;
+}
+.app .quick .flowLabels > div {
+  gap: 5px;
+}
+.app .detailTitle h2 {
+  overflow-wrap: anywhere;
+}
+.app .quick .flowGraph small {
+  font-size: 10px;
+}
+.fleet .unit .routeLine:has(.here) {
+  background: var(--tint);
+}
+.app .triage.clearState {
+  color: var(--green);
+}
+.app .flowLabels b {
+  font-variant-numeric: tabular-nums;
+}
+.app .instruments .dialFill[stroke-dasharray^="0 "] {
+  stroke-linecap: butt;
+}
+.unit .flowGraph:focus-visible {
+  outline: 1px solid var(--blue);
+}
+.unit .flowGraph:active {
+  cursor: grabbing;
+}
+@media (max-width: 840px) {
+  .app .quick {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .app .quick .flow {
+    grid-column: 1/-1;
+  }
+  .app .quick .flowGraph {
+    height: 42px;
+  }
+}
+@media (max-width: 370px) {
+  .app .tools .select svg,
+  .triage svg:last-child,
+  .statsFoot span svg {
+    display: none;
+  }
+  .app .switch button {
+    padding: 0 5px;
+  }
+  .app .tools .expandAll {
+    padding: 0 5px;
+  }
+  .unit {
+    --pad: 11px;
+  }
+  .fleetOverview {
+    gap: 4px;
+  }
+  .fleetOverview .caption {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .app .tabs {
+    gap: 12px;
+  }
+  .dial,
+  .compactMode .dial {
+    width: 28px;
+    height: 28px;
+  }
+  .unit .instrument {
+    gap: 3px;
+  }
+  .unit .flowLabels > div {
+    font-size: 10px;
+  }
+  .unit .flowLabels b {
+    font-size: 11px;
+  }
+}

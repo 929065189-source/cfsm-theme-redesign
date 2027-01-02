@@ -1502,7 +1502,7 @@ body {
   .unit .resource {
     gap: 7px;
   }
-  .unit .resource > svg {
+  .unit .resource > .pict {
     width: 32px;
     height: 32px;
   }
@@ -1532,7 +1532,7 @@ body {
   .unit .resource {
     gap: 5px;
   }
-  .unit .resource > svg {
+  .unit .resource > .pict {
     width: 26px;
     height: 26px;
   }
@@ -1727,7 +1727,7 @@ body {
     align-items: flex-start;
     gap: 5px;
   }
-  .tableMode .resource > svg {
+  .tableMode .resource > .pict {
     width: 36px;
     height: 36px;
   }
@@ -1820,7 +1820,7 @@ body {
 .quick .resource {
   gap: 20px;
 }
-.quick .resource > svg {
+.quick .resource > .pict {
   width: 88px;
   height: 88px;
 }
@@ -2219,7 +2219,7 @@ html[data-morph="theme"]::view-transition-new(root) {
   .quick {
     gap: 24px;
   }
-  .quick .resource > svg {
+  .quick .resource > .pict {
     width: 66px;
     height: 66px;
   }
@@ -2403,7 +2403,7 @@ html[data-morph="theme"]::view-transition-new(root) {
     align-items: flex-start;
     gap: 8px;
   }
-  .quick .resource > svg {
+  .quick .resource > .pict {
     width: 56px;
     height: 56px;
   }

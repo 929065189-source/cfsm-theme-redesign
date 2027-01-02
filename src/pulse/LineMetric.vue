@@ -10,7 +10,7 @@ import {
   lossColor,
   lossText,
 } from "./metrics.js";
-import { windows } from "./windows.js";
+import { traceWindow, windows } from "./windows.js";
 const props = defineProps({
   s: Object,
   field: String,
@@ -51,10 +51,11 @@ const fmt = (v) =>
       ? pingText(v).replace(" ms", "")
       : lossText(v);
 const stat = (k, h) => props.stats?.[h]?.[props.field]?.[k];
+const history = computed(() => traceWindow(props.stats?.[period.value], props.field));
 const lines = computed(() =>
   linkSeries(props.s, props.field).map((l) => ({
     ...l,
-    samples: stat(l.k, period.value)?.samples || [],
+    samples: history.value[l.k]?.samples || [],
   })),
 );
 const peak = computed(() =>
@@ -67,11 +68,11 @@ const x = (i) => 5 + i * 10;
 const y = (v) => 18 - (15 * v) / peak.value;
 function pick(l, i) {
   if (l.samples.length)
-    inspect.value = { k: l.k, i: Math.max(0, Math.min(23, i)) };
+    inspect.value = { k: l.k, i: Math.max(0, Math.min(l.samples.length - 1, i)) };
 }
 function move(e, l) {
   const r = e.currentTarget.getBoundingClientRect();
-  pick(l, Math.floor((24 * (e.clientX - r.left)) / r.width));
+  pick(l, Math.floor((l.samples.length * (e.clientX - r.left)) / r.width));
 }
 const selected = (l) =>
   inspect.value?.k === l.k ? l.samples[inspect.value.i] : null;
@@ -156,10 +157,10 @@ const localLabel = computed(() => {
           @pointermove="move($event, l)"
           @pointerdown="move($event, l)"
           @pointerleave="inspect = null"
-          @focus="!selected(l) && pick(l, 23)"
+          @focus="!selected(l) && pick(l, l.samples.length - 1)"
           @blur="inspect = null"
-          @keydown.left.prevent="pick(l, (inspect?.i ?? 23) - 1)"
-          @keydown.right.prevent="pick(l, (inspect?.i ?? 23) + 1)"
+          @keydown.left.prevent="pick(l, (inspect?.i ?? l.samples.length - 1) - 1)"
+          @keydown.right.prevent="pick(l, (inspect?.i ?? l.samples.length - 1) + 1)"
           @click="!$event.detail && emit('choose', l.k, period)"
         >
           <template v-if="ping">
@@ -173,11 +174,11 @@ const localLabel = computed(() => {
           </template>
           <svg
             v-else
-            viewBox="0 0 240 22"
+            :viewBox="`0.8 0 ${Math.max(1, l.samples.length) * 10 - 1.6} 22`"
             preserveAspectRatio="none"
             aria-hidden="true"
           >
-            <path d="M0 18H240" stroke="var(--line)" stroke-dasharray="4 3" />
+            <path :d="`M0 18H${Math.max(1, l.samples.length) * 10}`" stroke="var(--line)" stroke-dasharray="4 3" />
             <g v-for="(b, i) in l.samples" :key="i">
               <rect
                 v-if="selected(l) === b"
@@ -186,6 +187,12 @@ const localLabel = computed(() => {
                 height="22"
                 fill="var(--ink)"
                 opacity=".14"
+              />
+              <rect
+                v-if="!numeric(b.v) && !b.timeout"
+                :x="x(i) - 4.2"
+                y="14" width="8.4" height="5" rx="1.4"
+                fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"
               />
               <path
                 v-if="b.timeout"
@@ -196,9 +203,9 @@ const localLabel = computed(() => {
               />
               <rect
                 v-if="numeric(b.v)"
-                :x="x(i) - 3.8"
+                :x="x(i) - 4.2"
                 :y="b.v ? y(b.v) - 2 : 16"
-                width="7.6"
+                width="8.4"
                 :height="b.v ? 21 - y(b.v) : 3"
                 rx="1.6"
                 :fill="color(b.v)"
@@ -350,19 +357,25 @@ const localLabel = computed(() => {
 }
 .metricPanel.ping .trace {
   display: grid;
-  grid-template-columns: repeat(24, minmax(0, 1fr));
-  gap: 0;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: clamp(1px, 0.65cqi, 3px);
+  grid-template-rows: 100%;
   place-items: center;
 }
 .latencyCell {
-  width: min(78%, 12px);
+  width: 100%;
   aspect-ratio: 1;
+  max-height: 12px;
   border-radius: 1.5px;
   background: transparent;
   transition: filter 0.2s;
 }
 .tableMode .latencyCell {
-  max-width: 9px;
+  max-height: 9px;
+}
+.latencyCell:not(.valid):not(.timeout) {
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 .latencyCell.valid {
   background: var(--rtt-low);

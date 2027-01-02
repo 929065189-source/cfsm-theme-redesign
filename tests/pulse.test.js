@@ -24,12 +24,36 @@ import {
 import { demoFleet, step, demoHistory } from "../src/pulse/demo.js";
 import {
   linkRows,
+  traceWindow,
   rollHistory,
   summarize,
   chartRows,
   overviewRows,
   mergeWindow,
 } from "../src/pulse/windows.js";
+
+test("short histories fill each trace without changing coverage or inventing samples", () => {
+  const end = Date.now();
+  const rows = Array.from({ length: 12 }, (_, i) => ({
+    timestamp: end - (11 - i) * 600000 - (i === 0 ? 103 : 0),
+    ping_ct: i === 2 ? null : i, loss_ct: i,
+  })).filter((_, i) => i !== 6);
+  for (const hours of [6, 48]) {
+    const summary = summarize(rows, hours, end);
+    for (const field of ["ping", "loss"]) {
+      const { samples } = traceWindow(summary, field).ct;
+      assert.equal(samples.length, 12);
+      assert.equal(samples[0].v, 0);
+      assert.equal(samples[6].v, undefined);
+      assert.equal(samples[2].timeout, field === "ping" ? 1 : 0);
+      assert.equal(samples.at(-1).v, 11);
+      assert.equal(samples.at(-1).ts, end);
+      assert.equal(summary[field].ct.samples.length, 24);
+      assert.equal(traceWindow(summarize([rows[0]], hours, end), field).ct.samples.length, 1);
+      assert.deepEqual(traceWindow(summarize([], hours, end), field), {});
+    }
+  }
+});
 
 test("overview respects independent clocks, disabled probes and partial coverage", () => {
   const end = Math.floor(Date.now() / 180000) * 180000;

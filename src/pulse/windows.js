@@ -67,9 +67,11 @@ export function rollHistory(previous, recent, end) {
     end,
   );
 }
-export function summarize(rows, hours, end) {
-  const start = end - hours * HOUR,
-    span = (hours * HOUR) / 24;
+export function summarize(rows, hours, end, axis) {
+  const start = axis?.first ?? end - hours * HOUR;
+  const slots = axis?.slots ?? 24;
+  const span = axis ? (end - start) / (slots - 1) : (hours * HOUR) / slots;
+  const index = axis ? Math.round : Math.floor;
   const result = { ping: {}, loss: {}, hours, start, end, rows };
   for (const field of fields)
     for (const k of keys) {
@@ -77,7 +79,7 @@ export function summarize(rows, hours, end) {
       let count = 0,
         sum = 0,
         timeouts = 0;
-      const bins = Array.from({ length: 24 }, (_, i) => ({
+      const bins = Array.from({ length: slots }, (_, i) => ({
         ts: start + i * span,
         n: 0,
         total: 0,
@@ -92,7 +94,7 @@ export function summarize(rows, hours, end) {
         )
           continue;
         const bin =
-          bins[Math.min(23, Math.floor((row.timestamp - start) / span))];
+          bins[Math.min(slots - 1, index((row.timestamp - start) / span))];
         if (v === null) {
           timeouts++;
           bin.timeout++;
@@ -118,6 +120,31 @@ export function summarize(rows, hours, end) {
       };
     }
   return result;
+}
+// Zoom the mini charts to the observed interval. Keep the original summary
+// for coverage, and use one time axis for all carriers of this metric.
+export function traceWindow(summary, field) {
+  const original = summary?.[field] || {};
+  if (!summary?.rows?.length) return original;
+  const cols = Object.keys(original).map((key) => `${field}_${key}`);
+  const times = summary.rows
+    .filter((r) => r.timestamp >= summary.start && r.timestamp <= summary.end &&
+      cols.some((c) => numeric(r[c]) || r[c] === null))
+    .map((r) => r.timestamp);
+  if (!times.length) return original;
+  const first = times[0], last = times.at(-1);
+  const bin = (summary.end - summary.start) / 24;
+  if (first < summary.start + bin && last >= summary.end - bin) return original;
+  if (times.length === 1) {
+    return Object.fromEntries(Object.entries(original).map(([key, line]) => [
+      key, { samples: line.samples.filter((b) => b.n || b.timeout).map((b) => ({ ...b, ts: first })) },
+    ]));
+  }
+  const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b);
+  const step = Math.min(bin, gaps[Math.floor((gaps.length - 1) / 2)]);
+  const slots = Math.min(24, Math.max(2, Math.round((last - first) / step) + 1));
+  // Center the outer cells on the first and last real readings, even with jitter.
+  return summarize(summary.rows, summary.hours, last, { first, slots })[field];
 }
 export function chartRows(summary) {
   if (!summary?.rows?.length) return [];

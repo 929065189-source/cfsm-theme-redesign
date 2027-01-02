@@ -55,3 +55,41 @@ Windows，Node.js v24.19.0，Chrome（Playwright 无界面模式，显示滚动�
 - 没有连接真实站点，也没有改动生产环境。上线前建议用真实后端看一遍登录、Turnstile 和推送。
 - 没有在 Safari、Firefox 和实体手机上测试。
 - 配置多个 `API_BASE` 时只有第一个生效，与需求文档不符。基线已有此问题，本次未改。
+
+## 资源图标告警动效（PR #20）
+
+agent-mcp-cli · 2027-01-02 · 基于 `main` `23bbefc5` · Refs #1
+
+### 范围
+
+- 只改 `src/pulse/Resource.vue` 中 CPU、内存、磁盘三枚图标内部；颜色、布局、读数、节点外框 Aura、`Load` 模式徽标和其他动效未改。
+- 触发沿用 `loadGrade`：`< 75%` 静止，`75–89.9%` 琥珀，`≥ 90%` 红色。只给 `grade1` / `grade2` 挂告警动画，正常区间不挂。
+- 无外圈、光环、声呐或整枚图标缩放，动画全部发生在图标内部。
+- 此前记录的「卡片内的图标只在进场时播放一次动画」仅指正常区间。本 PR 起，超过 75% 的图标会持续播放告警动画，动画涉及 `transform`、`opacity`、`fill`、`stroke-width` 与 `filter`，不改布局属性；图标离开视口（`.resource:not(.awake)`）或页面暂停（`.app.held`）时 `animation-play-state: paused`，系统开启减少动效时 `animation: none !important`。
+
+### 动效参数
+
+| 部件 | 琥珀 `grade1`（3.2 s） | 红色 `grade2`（1.3 s） |
+| --- | --- | --- |
+| CPU 电芯 | 从中心向外逐格鼓胀 1.0 → 1.2× 泛白，格间间隔 46 ms | 双拍鼓胀到 1.3× 泛白，拍间回位，间隔 16 ms |
+| 内存颗粒 | 已点亮颗粒从左到右扫过，横向放大到 1.07× 泛白，间隔 115 ms | 双拍横向放大到 1.13×，间隔 40 ms |
+| 磁盘指针 | 围绕当前占用角约 ±4.5° | 围绕当前占用角约 ±10° |
+| 磁盘用量弧 | 线宽 5 → 6.1 | 线宽 5 → 6.7 双拍 |
+| 磁盘弧末端光点 | 0.8 → 1.5× | 0.8 → 1.72× 双拍 |
+| 图标内辉光 | 8 px | 11 px 双层 |
+
+### 验证结果
+
+| 项目 | 结果 |
+| --- | --- |
+| `node --test tests/pulse.test.js tests/pulse-font.test.js tests/pulse-motion.test.js tests/pulse-theme.test.js tests/pulse-vital.test.js` | 35 项通过 |
+| `npm run build` | 通过，`verify-dist` PASS：`dist/` 仅 `index.html` + `assets/`，资源 278 个，合计 2532.5 KB |
+| Chrome + Playwright 页面实测 | 正常资源只播放原有 `powerOn` / `fillUp` / `arcIn` / `armIn` 入场动画；只有 `grade1` / `grade2` 资源播放 `lightBreathe` / `lightThrob`、`cpuWave` / `cpuBeat`、`ramScan` / `ramBeat`、`armSeek` / `armThrash`、`arcBreathe` / `arcThrob`、`tipBeat` / `tipBeatUrgent` |
+| `prefers-reduced-motion: reduce` | 资源动画数为 0 |
+
+动效帧与真实卡片截图见 PR #20 正文：循环 GIF 各一份（琥珀 32 帧、红色 26 帧），以及演示数据下 Sierra-US-06 磁盘 94%、Coral-SG-07 内存 95.5%、Kite-HK-09 CPU 91.5% 的红色双拍与 Nova-US-08 磁盘 84%、Lumen-US-10 内存 81.6% 的琥珀慢巡。
+
+### 未验证
+
+- 新动效只在 Chrome 下检查，没有在 Safari、Firefox 和实体手机上验证。
+- 没有单独测量告警动画对卡片区主线程占用的影响。

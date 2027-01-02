@@ -30,6 +30,7 @@ import {
   Layers3,
 } from "lucide-vue-next";
 import { useFeed, demo, manage } from "./feed.js";
+import { useTheme } from "./theme.js";
 import {
   info,
   clock,
@@ -76,7 +77,6 @@ const dark = matchMedia("(prefers-color-scheme:dark)"),
   motion = matchMedia("(prefers-reduced-motion:reduce)"),
   systemDark = ref(dark.matches),
   reduced = ref(motion.matches),
-  theme = ref("auto"),
   en = ref(false),
   accent = ref("blue"),
   settings = ref(false),
@@ -94,13 +94,16 @@ const layout = ref("card"),
   expand = ref(false),
   line = ref(null);
 const tr = (a, b) => (en.value ? b : a);
+const { theme, storageFailed } = useTheme(cfg);
 const scheme = computed(() =>
   theme.value === "auto" ? (systemDark.value ? "dark" : "light") : theme.value,
 );
+const toggleLabel = computed(() =>
+  scheme.value === "dark"
+    ? tr("切换到白天模式", "Switch to light mode")
+    : tr("切换到夜晚模式", "Switch to dark mode"),
+);
 watch(cfg, (c) => {
-  theme.value = ["dark", "light"].includes(c.preferred_theme)
-    ? c.preferred_theme
-    : "auto";
   en.value =
     c.default_language === "en" ||
     (c.default_language === "auto" && !navigator.language.startsWith("zh"));
@@ -359,7 +362,8 @@ const logoText = computed(() => cfg.value.site_title || "Pulse");
             <Minimize v-if="focus" /><Maximize v-else /></button
           ><button
             class="icon"
-            :title="tr('切换明暗', 'Appearance')"
+            :title="toggleLabel"
+            :aria-label="toggleLabel"
             @click="theme = scheme === 'dark' ? 'light' : 'dark'"
           >
             <Sun v-if="scheme === 'dark'" /><Moon v-else /></button
@@ -734,10 +738,12 @@ const logoText = computed(() => cfg.value.site_title || "Pulse");
               <button
                 v-for="[k, icon, l] in [
                   ['auto', Monitor, tr('自动', 'Auto')],
-                  ['light', Sun, tr('浅色', 'Light')],
-                  ['dark', Moon, tr('深色', 'Dark')],
+                  ['light', Sun, tr('白天', 'Light')],
+                  ['dark', Moon, tr('夜晚', 'Dark')],
                 ]"
+                :key="k"
                 :class="{ chosen: theme === k }"
+                :aria-pressed="theme === k"
                 @click="theme = k"
               >
                 <component :is="icon" />{{ l }}
@@ -774,10 +780,9 @@ const logoText = computed(() => cfg.value.site_title || "Pulse");
             /></label>
             <p>
               {{
-                tr(
-                  "外观设置仅在本次预览生效。",
-                  "Changes apply to this preview only.",
-                )
+                storageFailed
+                  ? tr("无法保存外观选择，仅本次生效。", "Appearance could not be saved for future visits.")
+                  : tr("此浏览器会记住外观选择。自动模式跟随系统。", "This browser remembers your appearance. Auto follows your system.")
               }}
             </p>
             <a :href="manage" target="_blank" rel="noopener"

@@ -12,13 +12,14 @@ import {
   loadColor,
   loadText,
 } from "./metrics.js";
+import Roll from "./Roll.vue";
 const isLoss = computed(() => String(props.series[0]?.[0]).startsWith("loss_"));
 const tone = (v) =>
   props.unit === " ms"
     ? pingColor(v)
     : isLoss.value
       ? lossColor(v)
-      : props.unit === "%"
+      : props.unit === "%" && v >= 75
         ? loadColor(v)
         : undefined;
 const axisTime = (t) =>
@@ -134,6 +135,14 @@ const current = computed(() =>
         null,
       ),
 );
+// The value under the cursor, or the latest reading of that line.
+function shown(key) {
+  if (current.value) return read(current.value, key);
+  for (let i = props.data.length - 1; i >= 0; i--) {
+    const v = read(props.data[i], key);
+    if (numeric(v) || v === null) return v;
+  }
+}
 function move(e) {
   const bounds = e.currentTarget.getBoundingClientRect();
   pos.value = ((e.clientX - bounds.left) / bounds.width) * 1000;
@@ -150,12 +159,16 @@ function toggle(l) {
       <h3>{{ title }}</h3>
       <div class="legends">
         <button
-          v-for="[, label, color] in series"
+          v-for="[key, label, color] in series"
           :key="label"
           :class="{ muted: hidden.includes(label) }"
+          :aria-pressed="!hidden.includes(label)"
           @click="toggle(label)"
         >
-          <i :style="{ background: color }"></i>{{ label }}
+          <i :style="{ background: color }"></i>{{ label
+          }}<b v-if="data.length" :style="{ color: tone(shown(key)) }"
+            ><Roll :text="fmt(shown(key))" :value="shown(key) ?? undefined"
+          /></b>
         </button>
       </div>
     </div>
@@ -183,7 +196,11 @@ function toggle(l) {
             y1="0"
             y2="1"
           >
-            <stop :stop-color="p.color" stop-opacity=".24" />
+            <!-- Stacked fills turn to mud, so crowded charts are lines only. -->
+            <stop
+              :stop-color="p.color"
+              :stop-opacity="paths.length > 2 ? 0 : paths.length > 1 ? 0.13 : 0.24"
+            />
             <stop offset="100%" :stop-color="p.color" stop-opacity="0" />
           </linearGradient>
         </defs>
@@ -200,7 +217,7 @@ function toggle(l) {
             :y="y(Math.min(high, top))"
             :height="Math.max(0, y(low) - y(Math.min(high, top)))"
             :fill="pingColor(low)"
-            opacity=".08"
+            opacity=".05"
           />
           <path
             v-for="limit in [120, 300].filter((n) => n < top)"
@@ -217,7 +234,8 @@ function toggle(l) {
           :key="j"
           :d="`M0 ${j * 48}H1000`"
           stroke="var(--line)"
-          stroke-dasharray="3 4"
+          stroke-opacity=".7"
+          stroke-width=".75"
           vector-effect="non-scaling-stroke"
         />
         <g v-for="p in paths" :key="p.id">
@@ -228,7 +246,7 @@ function toggle(l) {
             :stroke="p.color"
             stroke-linejoin="round"
             stroke-linecap="round"
-            stroke-width="1.8"
+            stroke-width="1.6"
             vector-effect="non-scaling-stroke"
           />
           <path
@@ -252,18 +270,19 @@ function toggle(l) {
           color: p.color,
         }"
       ></span>
-      <div
-        v-if="current"
-        class="cross"
-        :style="{
-          top:
-            Math.max(
-              0,
-              Math.min(100, y(read(current, active[0][0]) || 0) / 2),
-            ) + '%',
-        }"
-        v-show="numeric(read(current, active[0][0]))"
-      ></div>
+      <template v-if="current">
+        <span
+          v-for="[k, l, c] in active"
+          v-show="numeric(read(current, k))"
+          :key="l"
+          class="bead"
+          :style="{
+            left: x(current) / 10 + '%',
+            top: y(read(current, k) || 0) / 2 + '%',
+            color: c,
+          }"
+        ></span>
+      </template>
       <div
         v-if="current"
         class="cursor"

@@ -1,6 +1,6 @@
-import { createApp } from "vue";
+﻿import { createApp } from "vue";
 import { createRouter, createWebHashHistory } from "vue-router";
-import "./style.css";
+import "./ui.css";
 import App from "./App.vue";
 const view = { render: () => null };
 const router = createRouter({

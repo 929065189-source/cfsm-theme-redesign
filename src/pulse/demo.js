@@ -39,14 +39,17 @@ export const demoSys = {
   show_expire: true,
 };
 const wave = (t, i) =>
-  0.45 +
-  0.21 * Math.sin(t * 0.28 + i * 3) +
-  0.16 * Math.cos(t * 0.61 + i) +
-  0.1 * Math.sin(t * 1.39 + i * 7) +
-  0.07 * Math.cos(t * 2.63 + i * 2);
+  Math.max(
+    0.01,
+    0.45 +
+      0.21 * Math.sin(t * 0.28 + i * 3) +
+      0.16 * Math.cos(t * 0.61 + i) +
+      0.1 * Math.sin(t * 1.39 + i * 7) +
+      0.07 * Math.cos(t * 2.63 + i * 2),
+  );
 export function simulate(i, ts) {
   const t = ts / 1000,
-    p = [154, 32, 57, 165, 38, 152, 62, 182, 43, 143, 159][i],
+    p = [154, 32, 57, 165, 38, 152, 62, 312, 43, 143, 159][i],
     w = wave(t, i),
     b = wave(t / 3, i),
     m = [4096, 8192, 2048, 4096][i % 4];
@@ -144,7 +147,9 @@ export function demoFleet(reference) {
       expire_date:
         i === 8
           ? ""
-          : new Date(now + (4 + i * 9) * 86400000).toISOString().slice(0, 10),
+          : new Date(now + (i === 6 ? 2 : 4 + i * 9) * 86400000)
+              .toISOString()
+              .slice(0, 10),
       traffic_limit: 500,
       sort_order: i,
       last_updated: now,

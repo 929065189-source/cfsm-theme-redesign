@@ -1,20 +1,6 @@
 <script setup>
 import { computed, ref, watch } from "vue";
-import {
-  Cpu,
-  MemoryStick,
-  HardDrive,
-  Clock3,
-  CalendarClock,
-  CalendarSync,
-  ChevronRight,
-  ChevronDown,
-  Network,
-  ArrowDownLeft,
-  ArrowUpRight,
-  Server,
-  Layers3,
-} from "lucide-vue-next";
+import { ChevronRight, ChevronDown } from "lucide-vue-next";
 import {
   capacity,
   percent,
@@ -24,8 +10,9 @@ import {
   gpu,
   clock,
   schedule,
+  daysLeft,
+  dueText,
   loadColor,
-  loadText,
   pingColor,
   pingText,
   numeric,
@@ -34,12 +21,16 @@ import {
 } from "./metrics.js";
 import LineMetric from "./LineMetric.vue";
 import Flow from "./Flow.vue";
+import Roll from "./Roll.vue";
+import Uptime from "./Uptime.vue";
+import Resource from "./Resource.vue";
+import Aura from "./Aura.vue";
 const props = defineProps({
   s: Object,
   sys: Object,
   netName: Function,
   regionName: Function,
-  uptime: String,
+  now: Number,
   quiet: Boolean,
   en: Boolean,
   stats: Object,
@@ -66,32 +57,18 @@ watch(
 const resources = computed(() => {
   const s = props.s;
   return [
-    [
-      "CPU",
-      Cpu,
-      s.cpu,
-      "var(--blue)",
-      `${s.cpu_cores ?? "—"} ${tr("核", "cores")}`,
-    ],
-    [
-      tr("内存", "RAM"),
-      MemoryStick,
-      s.ram,
-      "var(--purple)",
-      capacity(s.ram_total),
-    ],
-    [
-      tr("磁盘", "Disk"),
-      HardDrive,
-      s.diskPct,
-      "var(--teal)",
-      capacity(s.disk_total),
-    ],
+    ["cpu", "CPU", s.cpu, `${s.cpu_cores ?? "—"} ${tr("核", "cores")}`],
+    ["ram", tr("内存", "RAM"), s.ram, capacity(s.ram_total)],
+    ["disk", tr("磁盘", "Disk"), s.diskPct, capacity(s.disk_total)],
   ];
 });
 const status = computed(() => {
   const s = props.s;
-  if (!s.online) return tr("离线", "Offline");
+  const due = s.vital.due;
+  if (!s.online)
+    return [tr("离线", "Offline"), due !== undefined && dueText(due, props.en)]
+      .filter(Boolean)
+      .join(" · ");
   const labels = [];
   if (s.lines.some((x) => x.l === null || x.p === null))
     labels.push(tr("超时", "Timeout"));
@@ -109,14 +86,19 @@ const status = computed(() => {
   )
     labels.push(tr("其他线路丢包", "Other loss"));
   if (s.signal.mode === "slow") labels.push(tr("高延迟", "High latency"));
-  for (const [l, , v] of resources.value) if (v >= 75) labels.push(l);
+  for (const [, l, v] of resources.value) if (v >= 75) labels.push(l);
   if (s.q.pct >= 75) labels.push(tr("流量", "Quota"));
+  if (due !== undefined) labels.push(dueText(due, props.en));
   return labels.join(" · ") || tr("在线", "Online");
 });
-function tone(v, c) {
-  return v >= 90 ? "var(--bad)" : v >= 75 ? "var(--warn)" : c;
-}
+// Values in the normal range stay neutral. Colour is for what needs a look.
+const alert = (v) => (v >= 75 ? { color: loadColor(v) } : null);
+const fill = (v) => ({
+  transform: `scaleX(${Math.min(100, Math.max(0, v || 0)) / 100})`,
+  background: v >= 75 ? loadColor(v) : "var(--accent)",
+});
 const dates = computed(() => schedule(props.s, props.sys, props.en));
+const left = computed(() => daysLeft(dates.value.expiry, props.now));
 const summary = computed(() => {
   const s = props.s,
     d = s.disk,
@@ -181,14 +163,17 @@ const ips = computed(() =>
 <template>
   <article
     class="unit"
-    :class="['level' + s.level, { expanded, still: quiet, hasTimeout: s.online && s.signal.timeouts.length }]"
+    :class="['level' + s.level, { expanded }]"
+    :data-vital="s.vital.state"
     :data-signal="s.signal.mode"
     :data-loss-count="s.signal.count"
-    @click="emit('open')"
-    @keydown.enter.self="emit('open')"
     tabindex="0"
     :aria-label="s.name + ' ' + status"
+    @click="emit('open')"
+    @keydown.enter.self="emit('open')"
   >
+    <Aura :state="s.vital.state" :due="s.vital.due !== undefined" />
+    <div class="shell plate lit"></div>
     <div
       class="unitTitle"
       :title="
@@ -203,8 +188,7 @@ const ips = computed(() =>
           :src="flag"
           :alt="regionName(s.region)"
           :data-flag="flagCode(s.region)"
-        /><span v-else>{{ s.region || "—" }}</span
-        ><i :class="{ away: !s.online }"></i>
+        /><span v-else>{{ s.region || "—" }}</span>
       </div>
       <div class="unitName">
         <h3>{{ s.name }}</h3>
@@ -214,61 +198,45 @@ const ips = computed(() =>
       </div>
       <div class="unitState">
         <strong
-          class="signalBadge"
           :key="s.signal.mode"
+          class="signalBadge"
           :title="s.signal.carriers.map(netName).join(' · ') || status"
-          ><i v-if="s.signal.count" class="lossBeats" aria-hidden="true"
-            ><i v-for="k in s.signal.carriers" :key="k"></i></i
+          ><i class="lamps" aria-hidden="true"
+            ><i v-for="k in Math.max(1, s.signal.count)" :key="k"></i></i
           >{{ status }}</strong
-        ><span
+        >
+        <span v-if="!s.online" class="lastReport"
+          >{{ tr("最后快照", "Last snapshot") }} {{ lastReport(s, en) }}</span
+        >
+        <span
+          v-else-if="numeric(s.delay)"
           class="avgRtt"
-          v-if="s.online && numeric(s.delay)"
           :style="{ color: pingColor(s.delay) }"
-          >{{ tr("平均", "Avg") }} {{ pingText(s.delay) }}</span
-        ><span v-else-if="s.online">{{ clock(s.last_updated) }}</span>
-      </div>
-      <ChevronRight class="go" />
-    </div>
-    <div class="instruments">
-      <div
-        v-for="[label, icon, v, color, detail] in resources"
-        :key="label"
-        class="instrument"
-        :style="{ '--tone': tone(v, color) }"
-        :title="label + ' ' + percent(v) + ' · ' + detail"
-      >
-        <div class="dial">
-          <svg viewBox="0 0 42 42">
-            <circle cx="21" cy="21" r="17" pathLength="100" class="dialBase" />
-            <circle
-              cx="21"
-              cy="21"
-              r="17"
-              pathLength="100"
-              class="dialFill"
-              :stroke-dasharray="`${Math.min(100, Math.max(0, v || 0))} 100`"
-            /></svg
-          ><component :is="icon" />
-        </div>
-        <div>
-          <small>{{ label }}</small
-          ><b :style="{ color: loadColor(v) }">{{ loadText(v) }}</b
-          ><span>{{ detail }}</span>
-        </div>
+          >{{ tr("平均", "Avg") }}
+          <Roll :text="pingText(s.delay)" :value="s.delay"
+        /></span>
+        <span v-else><Roll :text="clock(s.last_updated)" /></span>
       </div>
     </div>
-    <div class="unitFlow">
-      <div v-if="!s.online" class="lastReport">
-        {{ tr("最后快照", "Last snapshot") }} · {{ lastReport(s, en) }}
-      </div>
+    <div class="unitFlow glass">
       <Flow :samples="s.__trail" :quiet="quiet || !s.online" :en="en" />
       <div class="volume">
-        <span><ArrowDownLeft />{{ size(s.net_rx) }}</span
-        ><small>{{ tr("累计流量", "Transferred") }}</small
-        ><span>{{ size(s.net_tx) }}<ArrowUpRight /></span>
+        <Roll :text="size(s.net_rx)" :value="s.net_rx" />
+        <small>{{ tr("累计流量", "Transferred") }}</small>
+        <Roll :text="size(s.net_tx)" :value="s.net_tx" />
+      </div>
+      <div class="instruments">
+        <Resource
+          v-for="[kind, label, v, detail] in resources"
+          :key="kind"
+          :kind="kind"
+          :label="label"
+          :value="v"
+          :detail="detail"
+        />
       </div>
     </div>
-    <div class="connections" v-if="s.lines.length">
+    <div v-if="s.lines.length" class="connections">
       <LineMetric
         v-for="field in ['ping', 'loss']"
         :key="field"
@@ -281,34 +249,37 @@ const ips = computed(() =>
         @choose="(key, hours) => emit('open', { field, key, hours })"
       />
     </div>
-    <div class="allocation" v-if="sys.show_tf">
-      <div>
-        <small>{{ tr("月流量", "Monthly") }}</small
-        ><span :style="s.q.limit ? { color: loadColor(s.q.pct) } : null"
-          >{{ size(s.q.used) }} /
+    <div class="ledger">
+      <div v-if="sys.show_tf" class="allocation">
+        <small>{{ tr("月流量", "Monthly") }}</small>
+        <span :style="alert(s.q.pct)"
+          ><Roll :text="size(s.q.used)" :value="s.q.used" /> /
           {{ s.q.limit ? size(s.q.limit) : tr("未设限", "Unlimited") }}</span
-        ><strong v-if="s.q.limit"
-          >{{ tr("余", "Left") }} {{ size(s.q.left) }}</strong
         >
+        <strong v-if="s.q.limit"
+          >{{ tr("余", "Left") }}
+          <Roll :text="size(s.q.left)" :value="s.q.left"
+        /></strong>
+        <div v-if="s.q.limit" class="gauge"><i :style="fill(s.q.pct)"></i></div>
       </div>
-      <div v-if="s.q.limit" class="budget">
-        <i
-          :style="{
-            width: Math.min(100, s.q.pct || 0) + '%',
-            background: tone(s.q.pct, 'var(--teal)'),
-          }"
-        ></i>
-      </div>
-    </div>
-    <div class="billing">
-      <div class="timeRail">
+      <dl class="timeRail">
         <div v-if="dates.expiry !== null">
-          <span><CalendarClock />{{ tr("到期日", "Expiry") }}</span
-          ><b>{{ dates.expiry }}</b>
+          <dt>{{ tr("到期日", "Expiry") }}</dt>
+          <dd>
+            {{ dates.expiry
+            }}<em
+              v-if="left !== undefined"
+              :class="{ soon: left <= 7, due: left <= 3 }"
+              >{{
+              left < 0
+                ? tr("已过期", "expired")
+                : tr(`${left} 天`, `${left}d`)
+            }}</em>
+          </dd>
         </div>
         <div v-if="dates.reset !== null">
-          <span><CalendarSync />{{ tr("重置日", "Reset") }}</span
-          ><b>{{ dates.reset }}</b>
+          <dt>{{ tr("重置日", "Reset") }}</dt>
+          <dd>{{ dates.reset }}</dd>
         </div>
         <div
           :title="
@@ -318,41 +289,43 @@ const ips = computed(() =>
             )
           "
         >
-          <span
-            ><Clock3 />{{
+          <dt>
+            {{
               s.online
                 ? tr("在线时间", "Uptime")
                 : tr("离线前运行", "Last uptime")
-            }}</span
-          ><b>{{ uptime }}</b>
+            }}
+          </dt>
+          <dd><Uptime :s="s" :now="now" :en="en" /></dd>
         </div>
-      </div>
-      <span v-if="price">{{ price }}</span>
+      </dl>
     </div>
     <div class="statsFoot">
+      <span>TCP <Roll :text="String(s.tcp_conn ?? '—')" /></span>
+      <span>UDP <Roll :text="String(s.udp_conn ?? '—')" /></span>
       <span
-        ><Network />TCP {{ s.tcp_conn ?? "—" }} · UDP
-        {{ s.udp_conn ?? "—" }}</span
-      ><span><Layers3 />{{ tr("进程", "Proc") }} {{ s.processes ?? "—" }}</span
-      ><button :aria-expanded="expanded" @click.stop="expanded = !expanded">
-        <Server />{{ tr("硬件与 I/O", "Host & I/O") }}<ChevronDown />
+        >{{ tr("进程", "Proc") }} <Roll :text="String(s.processes ?? '—')"
+      /></span>
+      <span v-if="price" class="price">{{ price }}</span>
+      <button
+        class="chip"
+        :aria-expanded="expanded"
+        @click.stop="expanded = !expanded"
+      >
+        {{ tr("硬件与 I/O", "Host & I/O") }}<ChevronDown />
       </button>
     </div>
     <div class="unitExpand" :inert="!expanded">
       <div>
         <div class="inside">
-          <Flow
-            v-if="expanded && s.disk"
-            :samples="s.__trail"
-            :quiet="quiet"
-            :en="en"
-            disk
-          />
-          <div class="fact" v-for="[k, v] in summary" :key="k">
+          <div v-if="expanded && s.disk" class="glass diskGlass">
+            <Flow :samples="s.__trail" :quiet="quiet" :en="en" disk />
+          </div>
+          <div v-for="[k, v] in summary" :key="k" class="fact">
             <span>{{ k }}</span
             ><b>{{ v }}</b>
           </div>
-          <button class="historyButton" @click.stop="emit('open')">
+          <button class="key historyButton" @click.stop="emit('open')">
             {{ tr("查看完整历史", "Full history") }}<ChevronRight />
           </button>
         </div>

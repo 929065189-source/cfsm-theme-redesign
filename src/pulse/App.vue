@@ -1,8 +1,15 @@
 <script setup>
-import { computed, ref, watch, onMounted, onUnmounted, nextTick } from "vue";
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  provide,
+  ref,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
-  Activity,
   Pause,
   Play,
   SlidersHorizontal,
@@ -16,37 +23,37 @@ import {
   ChevronRight,
   ArrowUp,
   ArrowDown,
-  ArrowDownUp,
   X,
   TriangleAlert,
   Maximize,
   Minimize,
-  Languages,
   RefreshCw,
-  Globe2,
-  Server,
-  Settings2,
   ArrowUpRight,
-  Layers3,
+  ChevronsUpDown,
 } from "lucide-vue-next";
-import { useFeed, demo, manage } from "./feed.js";
+import { useFeed, manage } from "./feed.js";
 import { useTheme } from "./theme.js";
 import {
   info,
   clock,
   numeric,
   size,
-  pingColor,
-  pingText,
-  uptimeLabel,
+  odometer,
   uptimeMs,
+  vital,
+  vitalStates,
 } from "./metrics.js";
-import Wave from "./Wave.vue";
+import { STILL, SKIN, followLight, dimLight } from "./motion.js";
+import Roll from "./Roll.vue";
+import Seg from "./Seg.vue";
+import Gate from "./Gate.vue";
 import Pacific from "./Pacific.vue";
 import Flow from "./Flow.vue";
 import NodePanel from "./NodePanel.vue";
-import "./surface.css";
 import Detail from "./Detail.vue";
+import Regions from "./Regions.vue";
+import Aura from "./Aura.vue";
+import { REGION_COORDS } from "../utils/worldMapData.js";
 const route = useRoute(),
   router = useRouter(),
   id = computed(() => route.params.id);
@@ -65,6 +72,8 @@ const {
   pause,
   resume,
   expired,
+  gate,
+  verify,
   error,
   history,
   hours,
@@ -98,6 +107,13 @@ const { theme, storageFailed } = useTheme(cfg);
 const scheme = computed(() =>
   theme.value === "auto" ? (systemDark.value ? "dark" : "light") : theme.value,
 );
+motion.onchange = (e) => (reduced.value = e.matches);
+const quiet = computed(() => reduced.value || paused.value);
+provide(STILL, quiet);
+provide(
+  SKIN,
+  computed(() => scheme.value + accent.value),
+);
 const toggleLabel = computed(() =>
   scheme.value === "dark"
     ? tr("切换到白天模式", "Switch to light mode")
@@ -110,6 +126,9 @@ watch(cfg, (c) => {
   document.title = (c.site_title || "阿简") + " · Pulse";
 });
 watch(en, (v) => (document.documentElement.lang = v ? "en" : "zh-CN"));
+watch(scheme, (v) => (document.documentElement.dataset.scheme = v), {
+  immediate: true,
+});
 const stateText = computed(
   () =>
     ({
@@ -123,18 +142,21 @@ const stateText = computed(
     })[state.value],
 );
 const rows = computed(() =>
-  fleet.value.map((s) =>
-    info(
+  fleet.value.map((s) => {
+    const row = info(
       s,
       now.value,
       sys.value.show_three_net_details === true,
       sys.value.show_tf === true,
-    ),
-  ),
+    );
+    row.vital = vital(row, sys.value, now.value);
+    return row;
+  }),
 );
 const single = computed(() => rows.value[0]),
   attention = (s) =>
     s.level >= 2 ||
+    s.vital.due !== undefined ||
     ["loss1", "loss2", "loss3", "otherLoss", "slow"].includes(s.signal.mode),
   issues = computed(() => rows.value.filter(attention)),
   groups = computed(() => [
@@ -149,7 +171,9 @@ const regionName = (r) =>
     SG: tr("新加坡", "Singapore"),
     JP: tr("日本", "Japan"),
     DE: tr("德国", "Germany"),
-  })[r] || r;
+  })[r] ||
+  (!en.value && REGION_COORDS[r]?.labelZh) ||
+  r;
 const netName = (k) =>
   cfg.value["custom_" + k + "_name"] ||
   cfg.value[k + "_name"] ||
@@ -161,7 +185,7 @@ const netName = (k) =>
     cm: tr("移动", "CM"),
     bd: "BGP",
   }[k] ||
-  k;
+  k.replace(/^node_/, "Node ");
 const online = computed(() => rows.value.filter((s) => s.online).length);
 const offline = computed(() => rows.value.filter((s) => !s.online));
 const rate = computed(() =>
@@ -203,18 +227,46 @@ const getVal = (s, k) =>
         : k === "uptime"
           ? uptimeMs(s, now.value)
           : s[k];
-function switchView(k) {
-  if (layout.value === k) return;
-  if (!document.startViewTransition || reduced.value || document.hidden) {
-    layout.value = k;
-    return;
-  }
-  const transition = document.startViewTransition(() => {
-    layout.value = k;
-    return nextTick();
+// Which cards carry a transition name: all of them when the view changes,
+// one when a card opens, none when only the colours change.
+const named = ref("none");
+const ident = (id) => "unit-" + String(id).replace(/[^\w-]/g, "_");
+async function morph(names, change, type = "") {
+  if (!document.startViewTransition || reduced.value || document.hidden)
+    return change();
+  named.value = names;
+  await nextTick();
+  const root = document.documentElement;
+  if (type) root.dataset.morph = type;
+  const t = document.startViewTransition(async () => {
+    await change();
+    await nextTick();
   });
   // Browsers skip the animation when a tab loses visibility mid-transition.
-  transition.ready.catch(() => {});
+  t.ready.catch(() => {});
+  await t.finished.catch(() => {});
+  named.value = "none";
+  delete root.dataset.morph;
+}
+const transitionName = (key) =>
+  named.value === "all" || named.value === key ? ident(key) : "none";
+function switchView(k) {
+  if (layout.value !== k) morph("all", () => void (layout.value = k));
+}
+// The new colours spread out from the button that was pressed.
+function setTheme(value, e) {
+  const r = e.currentTarget.getBoundingClientRect(),
+    x = r.left + r.width / 2,
+    y = r.top + r.height / 2,
+    root = document.documentElement.style;
+  root.setProperty("--tx", x + "px");
+  root.setProperty("--ty", y + "px");
+  root.setProperty(
+    "--tr",
+    Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) +
+      "px",
+  );
+  morph("none", () => void (theme.value = value), "theme");
 }
 function order(k) {
   if (sort.value === k) reverse.value = !reverse.value;
@@ -234,7 +286,9 @@ const shown = computed(() =>
             ? !s.online
             : scope.value === "warn"
               ? attention(s)
-              : !attention(s))) &&
+              : scope.value === "ok"
+                ? !attention(s)
+                : inState(s, scope.value))) &&
         [s.name, s.region, regionName(s.region), s.os, s.tags, s.server_group]
           .join(" ")
           .toLowerCase()
@@ -258,7 +312,7 @@ const filters = computed(() => [
   ["all", tr("全部节点", "All nodes"), rows.value.length],
   ["offline", tr("离线", "Offline"), offline.value.length],
   ["warn", tr("需关注", "Attention"), issues.value.length],
-  ["ok", tr("正常", "Healthy"), rows.value.length - issues.value.length],
+  ["ok", tr("无需关注", "All clear"), rows.value.length - issues.value.length],
 ]);
 const priceSummary = computed(() => {
   const sums = {};
@@ -272,6 +326,27 @@ const priceSummary = computed(() => {
     .map(([k, v]) => k + " " + v.toFixed(2))
     .join(" · ");
 });
+// The frame states double as filters. A node that is due counts there even when
+// a worse state colours its frame.
+const inState = (s, key) =>
+  key === "state:due"
+    ? s.vital.due !== undefined
+    : "state:" + s.vital.state === key;
+const states = computed(() =>
+  vitalStates
+    .filter((k) => k !== "due" || sys.value.show_expire)
+    .map((k) => ({
+      k,
+      label: {
+        ok: tr("正常", "Normal"),
+        slow: tr("高延迟", "High latency"),
+        loss: tr("丢包严重", "Heavy loss"),
+        offline: tr("离线", "Offline"),
+        due: tr("3 天内续期", "Due within 3 days"),
+      }[k],
+      n: rows.value.filter((s) => inState(s, "state:" + k)).length,
+    })),
+);
 function clear() {
   scope.value = "all";
   query.value = "";
@@ -284,16 +359,19 @@ function clear() {
 function setScope(k) {
   scope.value = k;
 }
+let listTop = 0;
 function toDetail(s, key = null) {
   line.value = key;
-
-  router.push("/server/" + encodeURIComponent(s.id));
+  listTop = window.scrollY;
+  morph(s.id, () => router.push("/server/" + encodeURIComponent(s.id)));
 }
-const uptime = (s) => uptimeLabel(uptimeMs(s, now.value), en.value);
+function toList() {
+  morph(id.value, () => router.push("/"));
+}
 function shortcut(e) {
   if (e.key === "Escape") {
     if (settings.value) settings.value = false;
-    else if (id.value) router.push("/");
+    else if (id.value) toList();
     else if (query.value) query.value = "";
     else focus.value = false;
   }
@@ -313,72 +391,125 @@ onUnmounted(() => {
   window.removeEventListener("keydown", shortcut);
   dark.removeEventListener("change", updateDark);
 });
-watch(id, () => {
-  window.scrollTo(0, 0);
-});
+watch(
+  id,
+  (now) => {
+    window.scrollTo(0, now ? 0 : listTop);
+  },
+  { flush: "post" },
+);
 const logoText = computed(() => cfg.value.site_title || "Pulse");
+// One lamp per node, in the configured order.
+const lamps = computed(() =>
+  [...rows.value]
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    .map((s) => ({ s, state: s.vital.state })),
+);
+const hoverRegion = ref("");
+// Up to five regions fit beside the count. More run along the foot.
+const wideRegions = computed(() => summaryRegions.value.length > 5);
+const regionProps = computed(() => ({
+  list: summaryRegions.value,
+  selected: region.value,
+  lead: hoverRegion.value,
+  latencyLabel: tr("地区平均延迟", "Average latency"),
+  regionName,
+}));
+const regionOn = {
+  select: (k) => (region.value = k),
+  lead: (k) => (hoverRegion.value = k),
+};
+const tabs = computed(() => filters.value.map(([k, label, n]) => ({ k, label, n })));
+const views = computed(() => [
+  { k: "table", icon: Table2, title: tr("对比表", "Table") },
+  { k: "compact", icon: Rows3, title: tr("紧凑", "Compact") },
+  { k: "card", icon: LayoutGrid, title: tr("卡片", "Cards") },
+]);
+const schemes = computed(() => [
+  { k: "auto", icon: Monitor, label: tr("自动", "Auto") },
+  { k: "light", icon: Sun, label: tr("白天", "Light") },
+  { k: "dark", icon: Moon, label: tr("夜晚", "Dark") },
+]);
+const tones = computed(() => [
+  { k: "blue", label: tr("钴蓝", "Cobalt") },
+  { k: "jade", label: tr("青玉", "Jade") },
+  { k: "orange", label: tr("琥珀", "Amber") },
+]);
+// Cards rise once, on the first load only.
+const settled = ref(false);
+watch(
+  () => fleet.value.length > 0 && !id.value,
+  (v) => v && setTimeout(() => (settled.value = true), 1200),
+  { immediate: true },
+);
 </script>
 <template>
   <div
     class="app"
     :data-scheme="scheme"
     :data-tone="accent"
-    :class="{ quiet: reduced, focus }"
+    :class="{ quiet: reduced, held: paused, focus }"
+    @pointermove.passive="followLight"
+    @pointerleave="dimLight"
   >
-    <header>
-      <div class="wrap nav">
-        <button class="brand" @click="id ? router.push('/') : clear()">
-          <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
-            <rect width="36" height="36" rx="11" fill="var(--blue)" />
-            <path
-              d="M5 22H10L15 9L20 27L25 14L27 18H31"
-              stroke="white"
-              stroke-width="2.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            /></svg
-          ><b>阿简</b><span class="brandName">{{ logoText }}</span>
+    <header class="wrap nav">
+      <button class="brand" @click="id ? toList() : clear()">
+        <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
+          <rect width="36" height="36" rx="10" fill="var(--accent)" />
+          <path
+            d="M5 22H10L15 9L20 27L25 14L27 18H31"
+            stroke="white"
+            stroke-width="2.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <b>阿简</b><span class="brandName">{{ logoText }}</span>
+      </button>
+      <div class="actions">
+        <button
+          class="connection key"
+          :class="state"
+          :disabled="!!error || !!gate"
+          :title="paused ? tr('继续', 'Resume') : tr('暂停更新', 'Pause')"
+          @click="paused || state === 'stale' ? resume() : pause()"
+        >
+          <i class="signal"></i><span>{{ stateText }}</span>
+          <time><Roll :text="clock(last)" /></time>
+          <Play v-if="paused" /><RefreshCw v-else-if="state === 'stale'" /><Pause
+            v-else
+          />
         </button>
-        <div class="actions">
-          <button
-            class="connection"
-            :class="state"
-            :disabled="!!error"
-            @click="paused || state === 'stale' ? resume() : pause()"
-            :title="paused ? tr('继续', 'Resume') : tr('暂停更新', 'Pause')"
-          >
-            <i class="signal"></i>{{ stateText }} <time>{{ clock(last) }}</time
-            ><Play v-if="paused" /><RefreshCw
-              v-else-if="state === 'stale'"
-            /><Pause v-else />
-          </button>
-          <span class="divider"></span
-          ><button
-            v-if="!id"
-            class="icon screen"
-            :title="tr('专注模式', 'Focus mode')"
-            @click="focus = !focus"
-          >
-            <Minimize v-if="focus" /><Maximize v-else /></button
-          ><button
-            class="icon"
-            :title="toggleLabel"
-            :aria-label="toggleLabel"
-            @click="theme = scheme === 'dark' ? 'light' : 'dark'"
-          >
-            <Sun v-if="scheme === 'dark'" /><Moon v-else /></button
-          ><button
-            class="icon"
-            :title="tr('显示设置', 'Preferences')"
-            @click="settings = true"
-          >
-            <SlidersHorizontal />
-          </button>
-        </div>
+        <button
+          v-if="!id"
+          class="key icon screen"
+          :title="tr('专注模式', 'Focus mode')"
+          :aria-label="tr('专注模式', 'Focus mode')"
+          :aria-pressed="focus"
+          @click="focus = !focus"
+        >
+          <Minimize v-if="focus" /><Maximize v-else />
+        </button>
+        <button
+          class="key icon"
+          :title="toggleLabel"
+          :aria-label="toggleLabel"
+          @click="setTheme(scheme === 'dark' ? 'light' : 'dark', $event)"
+        >
+          <Sun v-if="scheme === 'dark'" /><Moon v-else />
+        </button>
+        <button
+          class="key icon"
+          :title="tr('显示设置', 'Preferences')"
+          :aria-label="tr('显示设置', 'Preferences')"
+          @click="settings = true"
+        >
+          <SlidersHorizontal />
+        </button>
       </div>
     </header>
     <main class="wrap">
-      <section v-if="error" class="notice" role="alert">
+      <section v-if="error" class="notice plate" role="alert">
         <TriangleAlert />{{
           tr("暂时无法同步，已停止更新", "Sync unavailable")
         }}
@@ -390,107 +521,99 @@ const logoText = computed(() => cfg.value.site_title || "Pulse");
           >{{ tr("前往后台", "Admin") }}</a
         >
       </section>
+      <Gate
+        v-if="gate"
+        :kind="gate"
+        :site-key="cfg.turnstile_site_key"
+        :dark="scheme === 'dark'"
+        :en="en"
+        :verify="verify"
+      />
       <div
-        v-if="!fleet.length && !error && state === 'starting'"
+        v-else-if="!fleet.length && !error && state === 'starting'"
         class="skeleton"
       >
-        <div v-for="i in 8"></div>
+        <div v-for="i in 7" :key="i"></div>
       </div>
-      <template v-if="!id && fleet.length">
-        <section v-if="!focus" class="mast">
-          <div class="geoSurface">
-            <div class="fleetOverview">
-              <Wave
-                :quiet="reduced || paused"
-                :power="
-                  Math.min(
-                    1,
-                    Math.log10(1 + (totals.up + totals.down) / 1e4) / 4,
-                  )
-                "
-              />
-              <div class="caption">
-                <Server />{{ tr("在线节点", "Online nodes") }}
-              </div>
-              <div class="fleetScore">
-                <strong>{{ online }}</strong
-                ><span>/ {{ rows.length }}</span>
-                <div class="orbit">
-                  <svg viewBox="0 0 60 60">
-                    <circle cx="30" cy="30" r="26" pathLength="100" />
-                    <circle
-                      cx="30"
-                      cy="30"
-                      r="26"
-                      pathLength="100"
-                      :stroke-dasharray="`${rate * 100} 100`"
-                    /></svg
-                  >{{ Math.round(rate * 100) }}%
-                </div>
-              </div>
-              <button
-                class="triage"
-                :class="{ clearState: !issues.length }"
-                @click="
-                  clear();
-                  setScope(issues.length ? 'warn' : 'all');
-                "
-              >
-                <TriangleAlert v-if="issues.length" />{{
-                  issues.length
-                    ? issues.length + tr(" 台需关注", " need attention")
-                    : tr("全部正常", "All healthy")
-                }}<ChevronRight />
-              </button>
-              <div class="regionList">
-                <button
-                  v-for="r in summaryRegions"
-                  :key="r.k"
-                  :class="{ chosen: region === r.k }"
-                  @click="region = region === r.k ? '' : r.k"
-                >
-                  <b>{{ regionName(r.k) }}</b
-                  ><span>{{ r.on }}/{{ r.n }}</span
-                  ><small
-                    v-if="r.avg !== null"
-                    :style="{ color: pingColor(r.avg) }"
-                    :title="tr('地区平均延迟', 'Average latency')"
-                    >{{ pingText(r.avg) }}</small
-                  >
-                </button>
-              </div>
+      <template v-if="!id && !gate && fleet.length">
+        <section v-if="!focus" class="plate frame lit">
+          <div class="mast glass slab">
+          <div class="fleetOverview">
+            <div class="caption">
+              {{ tr("在线节点", "Online nodes")
+              }}<Roll class="meta" :text="Math.round(rate * 100) + '%'" />
             </div>
-            <Pacific
-              :rows="rows"
-              :quiet="reduced || paused"
-              :selected-region="region || 'ALL'"
-              :en="en"
-              @select-region="region = $event === 'ALL' ? '' : $event"
-            />
+            <div class="fleetScore">
+              <strong><Roll :text="String(online)" /></strong
+              ><span>/ <Roll :text="String(rows.length)" /></span>
+            </div>
+            <div class="lampRow">
+              <button
+                v-for="{ s, state: lamp } in lamps"
+                :key="s.id"
+                :data-vital="lamp"
+                :class="{
+                  dim:
+                    (hoverRegion || region) &&
+                    s.region !== (hoverRegion || region),
+                }"
+                :title="s.name + ' · ' + regionName(s.region)"
+                :aria-label="s.name"
+                @click="toDetail(s)"
+              ></button>
+            </div>
+            <button
+              class="triage"
+              :class="{ clearState: !issues.length }"
+              @click="
+                clear();
+                setScope(issues.length ? 'warn' : 'all');
+              "
+            >
+              <template v-if="issues.length"
+                ><Roll :text="String(issues.length)" />{{
+                  tr("台需关注", "need attention")
+                }}</template
+              ><template v-else>{{ tr("全部正常", "All healthy") }}</template
+              ><ChevronRight />
+            </button>
+            <Regions v-if="!wideRegions" v-bind="regionProps" v-on="regionOn" />
           </div>
+          <Pacific
+            :rows="rows"
+            :quiet="quiet"
+            :selected-region="region || 'ALL'"
+            :lead="hoverRegion"
+            :en="en"
+            @hover-region="hoverRegion = $event"
+            @select-region="region = $event === 'ALL' ? '' : $event"
+          />
           <article class="networkOverview">
             <div class="caption">
-              <Activity />{{ tr("全局带宽", "Bandwidth")
+              {{ tr("全局带宽", "Bandwidth")
               }}<span class="meta"
-                >{{ size(totals.up + totals.down, true) }} · {{ trail.length }}
-                {{ tr("帧", "samples") }}</span
+                ><Roll
+                  :text="size(totals.up + totals.down, true)"
+                  :value="totals.up + totals.down"
+                />
+                · {{ trail.length }} {{ tr("帧", "samples") }}</span
               >
             </div>
-            <Flow large :samples="trail" :en="en" :quiet="reduced || paused" />
+            <Flow large :span="60" :samples="trail" :en="en" :quiet="quiet" />
             <div class="transfer">
-              <div>
+              <div :title="size(totals.rx)">
                 <span>{{ tr("累计入站", "Inbound") }}</span
-                ><b>{{ size(totals.rx) }}</b>
+                ><Roll meter :text="odometer(totals.rx)" />
               </div>
-              <div>
+              <div :title="size(totals.tx)">
                 <span>{{ tr("累计出站", "Outbound") }}</span
-                ><b>{{ size(totals.tx) }}</b>
+                ><Roll meter :text="odometer(totals.tx)" />
               </div>
             </div>
-            <div class="proportion" v-if="totals.rx + totals.tx > 0">
+            <div v-if="totals.rx + totals.tx > 0" class="proportion">
               <i
                 :style="{
-                  width: (100 * totals.rx) / (totals.rx + totals.tx) + '%',
+                  transform: `scaleX(${totals.rx / (totals.rx + totals.tx)})`,
                 }"
               ></i>
             </div>
@@ -504,10 +627,19 @@ const logoText = computed(() => cfg.value.site_title || "Pulse");
               }}</span>
             </div>
           </article>
+          <Regions
+            v-if="wideRegions"
+            strip
+            v-bind="regionProps"
+            v-on="regionOn"
+          />
+          </div>
         </section>
         <div v-if="offline.length" class="offlineAlert" role="status">
           <TriangleAlert /><strong
-            >{{ offline.length }}{{ tr(" 台离线", " offline") }}</strong
+            ><Roll :text="String(offline.length)" />{{
+              tr(" 台离线", " offline")
+            }}</strong
           >
           <span>{{ offline.map((s) => s.name).join(" · ") }}</span>
           <button
@@ -520,151 +652,179 @@ const logoText = computed(() => cfg.value.site_title || "Pulse");
           </button>
         </div>
         <section class="toolbar">
-          <div class="tabs">
-            <button
-              v-for="[k, l, n] in filters"
-              :class="{
-                active: scope === k,
-                offlineTab: k === 'offline' && n > 0,
-              }"
-              :data-filter="k"
-              @click="setScope(k)"
-              :key="k"
-            >
-              {{ l }}<b :class="{ alert: k === 'warn' && n }">{{ n }}</b>
-            </button>
-          </div>
+          <Seg
+            class="tabs"
+            :model-value="scope"
+            :options="tabs"
+            :label="tr('状态筛选', 'Status filter')"
+            @update:model-value="setScope"
+          >
+            <template #default="{ o }"
+              ><span :data-filter="o.k">{{ o.label }}</span
+              ><b
+                :class="{
+                  hot: o.n && o.k === 'offline',
+                  warm: o.n && o.k === 'warn',
+                }"
+                ><Roll :text="String(o.n)" /></b
+            ></template>
+          </Seg>
           <div class="tools">
             <label class="search"
               ><Search /><input
                 ref="finder"
                 v-model="query"
                 :placeholder="tr('搜索节点、标签', 'Search nodes')"
-              /><button v-if="query" @click="query = ''" aria-label="clear">
+                :aria-label="tr('搜索节点、标签', 'Search nodes')"
+              /><button
+                v-if="query"
+                :aria-label="tr('清除搜索', 'Clear search')"
+                @click="query = ''"
+              >
                 <X /></button
               ><kbd v-else>/</kbd></label
             >
-            <select v-if="groups.length > 1" v-model="group">
+            <select
+              v-if="groups.length > 1"
+              v-model="group"
+              class="key groupSelect"
+              :aria-label="tr('分组', 'Group')"
+            >
               <option value="">{{ tr("所有分组", "Groups") }}</option>
-              <option v-for="g in groups">{{ g }}</option>
+              <option v-for="g in groups" :key="g">{{ g }}</option>
             </select>
-            <label class="select"
-              ><Globe2 /><select
-                v-model="region"
-                :aria-label="tr('地区', 'Region')"
-              >
-                <option value="">{{ tr("全部地区", "Regions") }}</option>
-                <option v-for="(n, r) in regions" :value="r">
-                  {{ regionName(r) }} ({{ n }})
-                </option>
-              </select></label
+            <select
+              v-model="region"
+              class="key regionSelect"
+              :aria-label="tr('地区', 'Region')"
             >
-            <label class="select sort"
-              ><ArrowDownUp /><select
-                v-model="sort"
-                @change="reverse = false"
-                :aria-label="tr('排序', 'Sort')"
-              >
-                <option v-for="(l, k) in sorts" :value="k">{{ l }}</option>
-              </select></label
+              <option value="">{{ tr("全部地区", "Regions") }}</option>
+              <option v-for="(n, r) in regions" :key="r" :value="r">
+                {{ regionName(r) }} ({{ n }})
+              </option>
+            </select>
+            <select
+              v-model="sort"
+              class="key sortSelect"
+              :aria-label="tr('排序', 'Sort')"
+              @change="reverse = false"
             >
+              <option v-for="(l, k) in sorts" :key="k" :value="k">
+                {{ l }}
+              </option>
+            </select>
             <button
-              class="expandAll"
+              class="key expandAll"
               :aria-pressed="expand"
               @click="expand = !expand"
             >
-              <Layers3 />{{
+              <ChevronsUpDown />{{
                 expand ? tr("全部收起", "Collapse") : tr("全部展开", "Expand")
               }}
             </button>
-            <div class="switch">
+            <Seg
+              class="switch"
+              :model-value="layout"
+              :options="views"
+              :label="tr('视图', 'View')"
+              @update:model-value="switchView"
+            >
+              <template #default="{ o }"><component :is="o.icon" /></template>
+            </Seg>
+          </div>
+        </section>
+        <div class="stateGuide" role="group" :aria-label="tr('外框状态', 'Frame states')">
+          <button
+            v-for="v in states"
+            :key="v.k"
+            :data-vital="v.k"
+            :aria-pressed="scope === 'state:' + v.k"
+            :class="{ none: !v.n }"
+            @click="setScope(scope === 'state:' + v.k ? 'all' : 'state:' + v.k)"
+          >
+            <span class="mini"><Aura :state="v.k" /><i class="face"></i></span
+            >{{ v.label }}<Roll :text="String(v.n)" />
+          </button>
+        </div>
+        <div class="metricGuide">
+          <template v-if="sys.show_three_net_details">
+            <span
+              >{{ tr("延迟", "Latency") }} <b>&lt;120</b> <b>120–&lt;300</b>
+              <b>≥300 ms</b></span
+            >
+            <span
+              >{{ tr("丢包", "Loss") }} <b>0%</b> <b>&gt;0–5%</b>
+              <b>&gt;5%</b></span
+            >
+            <span class="usage"
+              >{{ tr("资源 / 流量", "Usage") }} <b>&lt;75%</b>
+              <b>75–&lt;90%</b> <b>≥90%</b></span
+            >
+            <span
+              v-if="showHeat && Object.values(linkStats).some((s) => s.local)"
+              class="localHint"
+              >{{
+                tr(
+                  "数字为当前值，点击时段切换历史，空白为缺测",
+                  "Numbers show current values. Switch periods to view history. Gaps indicate missing data.",
+                )
+              }}</span
+            >
+          </template>
+        </div>
+        <div v-if="!shown.length" class="empty plate">
+          {{ tr("没有匹配的服务器", "No matching nodes") }}
+          <button class="key" @click="clear">
+            {{ tr("清除筛选", "Clear filters") }}
+          </button>
+        </div>
+        <section v-else :class="['fleet', layout + 'Mode', { arriving: !settled }]">
+          <div v-if="layout === 'table'" class="compareBar plate">
+            <div
+              v-for="column in [
+                ['name'],
+                ['speed', 'cpu', 'ram', 'diskPct'],
+                ['delay'],
+                ['left', 'uptime'],
+              ]"
+              :key="column[0]"
+            >
               <button
-                v-for="[k, icon, l] in [
-                  ['table', Table2, tr('对比表', 'Table')],
-                  ['compact', Rows3, tr('紧凑', 'Compact')],
-                  ['card', LayoutGrid, tr('卡片', 'Cards')],
-                ]"
-                :title="l"
-                :aria-pressed="layout === k"
-                :class="{ chosen: layout === k }"
-                @click="switchView(k)"
+                v-for="k in column"
+                :key="k"
+                :aria-pressed="sort === k"
+                @click="order(k)"
               >
-                <component :is="icon" />
+                {{ sorts[k]
+                }}<component
+                  :is="reverse ? ArrowUp : ArrowDown"
+                  v-if="sort === k"
+                />
               </button>
             </div>
           </div>
-        </section>
-        <div class="metricGuide" v-if="sys.show_three_net_details">
-          <span
-            >{{ tr("延迟", "Latency") }} <b>&lt;120</b> <b>120–&lt;300</b>
-            <b>≥300 ms</b></span
-          >
-          <span
-            >{{ tr("丢包", "Loss") }} <b>0%</b> <b>&gt;0–5%</b>
-            <b>&gt;5%</b></span
-          >
-          <span
-            >{{ tr("资源 / 流量", "Usage") }} <b>&lt;75%</b> <b>75–&lt;90%</b>
-            <b>≥90%</b></span
-          >
-          <span
-            v-if="showHeat && Object.values(linkStats).some((s) => s.local)"
-            class="localHint"
-            >{{
-              tr(
-                "数字为当前值，点击时段切换历史，空白为缺测",
-                "Numbers show current values. Switch periods to view history. Gaps indicate missing data.",
-              )
-            }}</span
-          >
-        </div>
-        <div v-if="!shown.length" class="empty box">
-          {{ tr("没有匹配的服务器", "No matching nodes") }}
-          <button @click="clear">{{ tr("清除筛选", "Clear filters") }}</button>
-        </div>
-        <section v-else :class="['fleet', layout + 'Mode']">
-          <div class="compareBar" v-if="layout === 'table'">
-            <button
-              v-for="k in [
-                'name',
-                'cpu',
-                'ram',
-                'diskPct',
-                'speed',
-                'delay',
-                'left',
-                'uptime',
-              ]"
-              @click="order(k)"
-              :class="{ chosen: sort === k }"
-            >
-              {{ sorts[k]
-              }}<component
-                v-if="sort === k"
-                :is="reverse ? ArrowUp : ArrowDown"
-              />
-            </button>
-          </div>
-          <TransitionGroup tag="div" class="unitGrid" name="nodes" appear
+          <TransitionGroup tag="div" class="unitGrid" name="nodes"
             ><NodePanel
               v-for="(s, i) in shown"
               :id="'node-' + s.id"
               :key="s.id"
               :style="{
-                '--delay': Math.min(i * 34, 240) + 'ms',
-                viewTransitionName: reduced ? 'none' : 'unit-' + s.id,
+                '--delay': Math.min(i * 45, 360) + 'ms',
+                viewTransitionName: transitionName(s.id),
               }"
               :s="s"
               :en="en"
               :sys="sys"
-              :uptime="uptime(s)"
-              :quiet="reduced || paused"
-              :netName="netName"
-              :regionName="regionName"
+              :now="now"
+              :quiet="quiet"
+              :net-name="netName"
+              :region-name="regionName"
               :stats="linkStats[s.id]"
-              :showHeat="showHeat"
+              :show-heat="showHeat"
               :expand="expand"
               @open="toDetail(s, $event)"
+              @pointerenter="hoverRegion = s.region"
+              @pointerleave="hoverRegion = ''"
           /></TransitionGroup>
         </section>
         <div class="hint">
@@ -679,17 +839,18 @@ const logoText = computed(() => cfg.value.site_title || "Pulse");
           ><span v-if="priceSummary">{{ priceSummary }}</span
           ><span>{{
             tr(
-              "按 / 搜索　·　点击节点查看详情",
-              "/ Search　·　Select a node for details",
+              "按 / 搜索 · 点击节点查看详情",
+              "/ Search · Select a node for details",
             )
           }}</span>
         </div>
       </template>
       <Detail
-        v-if="id && single"
+        v-if="id && single && !gate"
         :key="id"
         :s="single"
         :region-label="regionName(single.region)"
+        :transition-name="transitionName(id)"
         :en="en"
         :sys="sys"
         :stats="linkStats[single.id]"
@@ -698,11 +859,11 @@ const logoText = computed(() => cfg.value.site_title || "Pulse");
         :error="historyError"
         :loading="loading"
         :initial="line"
-        :quiet="reduced || paused"
-        :netName="netName"
-        :uptime="uptime(single)"
+        :quiet="quiet"
+        :net-name="netName"
+        :now="now"
         @range="range"
-        @back="router.push('/')"
+        @back="toList"
       />
       <footer>
         <a
@@ -711,7 +872,7 @@ const logoText = computed(() => cfg.value.site_title || "Pulse");
           rel="noopener"
           :title="cfg.version"
           >Powered by CF-Server-Monitor</a
-        ><span>阿简　/　PULSE</span>
+        ><span>阿简 / PULSE</span>
       </footer>
     </main>
     <Transition name="drawer"
@@ -720,69 +881,78 @@ const logoText = computed(() => cfg.value.site_title || "Pulse");
         class="shade"
         @click.self="!expired && (settings = false)"
       >
-        <aside class="box" role="dialog" aria-modal="true">
+        <aside class="plate" role="dialog" aria-modal="true">
           <template v-if="expired"
             ><h2>{{ tr("实时订阅已到时", "Session timed out") }}</h2>
-            <button @click="resume">{{ tr("继续监控", "Continue") }}</button
-            ><button @click="expired = false">
-              {{ tr("保持暂停", "Stay paused") }}
-            </button></template
+            <div class="dialogKeys">
+              <button class="key primary" @click="resume">
+                {{ tr("继续监控", "Continue") }}</button
+              ><button class="key" @click="expired = false">
+                {{ tr("保持暂停", "Stay paused") }}
+              </button>
+            </div></template
           >
           <template v-else
             ><div class="caption">
-              <Settings2 />{{ tr("显示设置", "Preferences")
-              }}<button class="icon" @click="settings = false"><X /></button>
+              {{ tr("显示设置", "Preferences")
+              }}<button
+                class="key icon"
+                :aria-label="tr('关闭', 'Close')"
+                @click="settings = false"
+              >
+                <X />
+              </button>
             </div>
             <h4>{{ tr("外观", "Appearance") }}</h4>
-            <div class="choices">
+            <div class="choices" role="group">
               <button
-                v-for="[k, icon, l] in [
-                  ['auto', Monitor, tr('自动', 'Auto')],
-                  ['light', Sun, tr('白天', 'Light')],
-                  ['dark', Moon, tr('夜晚', 'Dark')],
-                ]"
-                :key="k"
-                :class="{ chosen: theme === k }"
-                :aria-pressed="theme === k"
-                @click="theme = k"
+                v-for="o in schemes"
+                :key="o.k"
+                class="key"
+                :aria-pressed="theme === o.k"
+                @click="setTheme(o.k, $event)"
               >
-                <component :is="icon" />{{ l }}
+                <component :is="o.icon" />{{ o.label }}
               </button>
             </div>
             <h4>{{ tr("主题颜色", "Accent") }}</h4>
-            <div class="choices">
+            <div class="choices" role="group">
               <button
-                v-for="[k, l] in [
-                  ['blue', tr('钴蓝', 'Cobalt')],
-                  ['jade', tr('青玉', 'Jade')],
-                  ['orange', tr('琥珀', 'Amber')],
-                ]"
-                :class="{ chosen: accent === k }"
-                @click="accent = k"
+                v-for="o in tones"
+                :key="o.k"
+                class="key"
+                :aria-pressed="accent === o.k"
+                @click="accent = o.k"
               >
-                {{ l }}
+                <i class="swatch" :data-tone="o.k"></i>{{ o.label }}
               </button>
             </div>
             <label
-              ><Languages />简体中文 / English<button @click="en = !en">
+              >简体中文 / English<button class="key" @click="en = !en">
                 {{ en ? "中文" : "English" }}
               </button></label
             >
             <label
               >{{ tr("显示单机链路历史", "Show node link history")
-              }}<input type="checkbox" v-model="showHeat" /></label
+              }}<input v-model="showHeat" type="checkbox" /></label
             ><label
               >{{ tr("离线节点置底", "Offline last")
-              }}<input type="checkbox" v-model="offlineLast" /></label
+              }}<input v-model="offlineLast" type="checkbox" /></label
             ><label
               >{{ tr("减少动效", "Reduce motion")
-              }}<input type="checkbox" v-model="reduced"
+              }}<input v-model="reduced" type="checkbox"
             /></label>
             <p>
               {{
                 storageFailed
-                  ? tr("无法保存外观选择，仅本次生效。", "Appearance could not be saved for future visits.")
-                  : tr("此浏览器会记住外观选择。自动模式跟随系统。", "This browser remembers your appearance. Auto follows your system.")
+                  ? tr(
+                      "无法保存外观选择，仅本次生效。",
+                      "Appearance could not be saved for future visits.",
+                    )
+                  : tr(
+                      "此浏览器会记住外观选择。自动模式跟随系统。",
+                      "This browser remembers your appearance. Auto follows your system.",
+                    )
               }}
             </p>
             <a :href="manage" target="_blank" rel="noopener"

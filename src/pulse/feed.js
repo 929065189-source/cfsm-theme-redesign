@@ -17,17 +17,22 @@ import {
   simulate,
 } from "./demo.js";
 import { buildWsUrl, getAdminUrl, getPrimaryApiBase, sanitizeSubscribeIds } from '../services/apiBase.js';
-import { requestJson, getJwtToken } from '../services/http.js';
+import {
+  requestJson,
+  getJwtToken,
+  clearJwtToken,
+  configureHttpAuth,
+  getTurnstileVerified,
+  setTurnstileVerified,
+  clearTurnstileVerified,
+  redirectToAdminOnce,
+} from '../services/http.js';
 export const demo = new URLSearchParams(location.search).has('demo');
 const api = getPrimaryApiBase();
 export const manage = getAdminUrl();
 import { linkRows, overviewRows, mergeWindow, summarize } from "./windows.js";
 
-function openClassic() {
-  const url = new URL(location.href);
-  url.searchParams.delete('pulse');
-  location.replace(url.href);
-}
+const on = (v) => v === true || v === "true";
 
 export function useFeed(id) {
   const cfg = ref({}),
@@ -46,7 +51,9 @@ export function useFeed(id) {
     now = ref(Date.now()),
     paused = ref(false),
     expired = ref(false),
-    loading = ref(false);
+    loading = ref(false),
+    // "turnstile" shows the check, "login" leaves for the admin sign-in.
+    gate = ref("");
   let session = 0,
     conn,
     flush,
@@ -56,6 +63,7 @@ export function useFeed(id) {
     guard,
     configRequest,
     abort,
+    home = [],
     historySeq = 0;
   const get = async (path, signal) => {
     try {
@@ -65,6 +73,50 @@ export function useFeed(id) {
       throw e;
     }
   };
+  // The four combinations of private sites and Turnstile are driven only by
+  // /api/config. A verified check is cached, so a reload does not repeat it.
+  async function readConfig() {
+    const cached = getTurnstileVerified();
+    configureHttpAuth({ turnstileEnabled: !!cached });
+    try {
+      return await get("/api/config");
+    } catch (e) {
+      if (e.message !== "403" || !cached) throw e;
+      clearTurnstileVerified();
+      return get("/api/config");
+    }
+  }
+  function login() {
+    clearJwtToken();
+    gate.value = "login";
+    state.value = "paused";
+    redirectToAdminOnce();
+  }
+  function challenge() {
+    clearTurnstileVerified();
+    gate.value = "turnstile";
+    state.value = "paused";
+  }
+  function admitted(c) {
+    const required = on(c.turnstile_enabled);
+    configureHttpAuth({ turnstileEnabled: required });
+    if (c.turnstile_verified) setTurnstileVerified(c.turnstile_verified);
+    if (!on(c.is_public) && !on(c.authorization)) return login();
+    if (required && !c.verified && !c.turnstile_verified) return challenge();
+    gate.value = "";
+    return true;
+  }
+  async function verify(turnstileToken) {
+    const c = await requestJson(api, "/api/config", {
+      turnstileToken,
+      allow401: true,
+      allow403: true,
+    });
+    if (!c.verified && !c.turnstile_verified) return false;
+    configRequest = Promise.resolve(c);
+    start();
+    return true;
+  }
   let lastSummary = 0;
   const pendingLinks = new Map();
   const requests = new Map();
@@ -317,7 +369,9 @@ export function useFeed(id) {
   async function start(reset = true) {
     stop();
     if (reset) {
-      fleet.value = [];
+      // Open a node with the readings its card already had, and come back to
+      // the last known list. The request below replaces both.
+      fleet.value = id.value ? home.filter((s) => s.id === id.value) : home;
       trail.value = [];
       history.value = [];
       hours.value = 6;
@@ -339,7 +393,7 @@ export function useFeed(id) {
       if (!configRequest)
         configRequest = demo
           ? Promise.resolve(demoConfig)
-          : get("/api/config").catch((e) => {
+          : readConfig().catch((e) => {
               configRequest = null;
               throw e;
             });
@@ -382,11 +436,7 @@ export function useFeed(id) {
         tick = setTimeout(animate, 1000);
         return;
       }
-      // Let the existing verification and private-site UI handle restricted sites.
-      if (![true, 'true'].includes(cfg.value.is_public) ||
-          [true, 'true'].includes(cfg.value.turnstile_enabled)) {
-        return openClassic();
-      }
+      if (!admitted(cfg.value)) return;
       const data = await get(
         id.value
           ? "/api/server?id=" + encodeURIComponent(id.value)
@@ -422,7 +472,9 @@ export function useFeed(id) {
         }, minutes * 60000);
     } catch (e) {
       if (token === session) {
-        if (!demo && ['401', '403'].includes(e.message)) return openClassic();
+        if (!demo && e.message === "401") return login();
+        if (e.message === "403" && on(cfg.value.turnstile_enabled))
+          return challenge();
         error.value = e.message;
         state.value = "stale";
       }
@@ -447,7 +499,8 @@ export function useFeed(id) {
   document.addEventListener("visibilitychange", visible);
   watch(
     id,
-    () => {
+    (now, old) => {
+      if (now && !old) home = fleet.value;
       paused.value = false;
       expired.value = false;
       start();
@@ -473,6 +526,8 @@ export function useFeed(id) {
     pause,
     resume,
     expired,
+    gate,
+    verify,
     error,
     history,
     linkStats,

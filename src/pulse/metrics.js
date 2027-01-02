@@ -30,6 +30,13 @@ export function size(v, rate = false) {
     (rate ? "/s" : "")
   );
 }
+// Cumulative bytes as a meter reading. Three or four decimals, so the last
+// digits keep turning while traffic flows.
+export function odometer(bytes) {
+  if (!numeric(bytes) || bytes < 0) return "—";
+  const gb = bytes / 1024 ** 3;
+  return gb < 10000 ? `${gb.toFixed(3)} GB` : `${(gb / 1024).toFixed(4)} TB`;
+}
 export const capacity = (v) => (numeric(v) ? size(v * 1048576) : "—");
 export const percent = (v) => (numeric(v) ? v.toFixed(1) + "%" : "—");
 export const ratio = (a, b) =>
@@ -120,6 +127,46 @@ export function uptimeLabel(ms, en = false) {
   ]
     .filter(Boolean)
     .join(en ? " " : "");
+}
+export function uptimeClock(ms, en = false) {
+  if (!numeric(ms) || ms < 0) return "—";
+  const t = Math.floor(ms / 1000),
+    two = (n) => String(n).padStart(2, "0"),
+    days = Math.floor(t / 86400);
+  return (
+    (days ? `${days}${en ? "d" : "天"} ` : "") +
+    [Math.floor(t / 3600) % 24, Math.floor(t / 60) % 60, t % 60].map(two).join(":")
+  );
+}
+// Whole calendar days until an expiry date. Undefined when it is not a date.
+export function daysLeft(date, now) {
+  const m = String(date || "").match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!m) return undefined;
+  const today = new Date(now).setHours(0, 0, 0, 0);
+  return Math.round((new Date(+m[1], m[2] - 1, +m[3]) - today) / 86400000);
+}
+// The one state that colours a node's frame, worst first. `due` is kept beside
+// it, because a renewal must not vanish behind a bad line.
+export const DUE_DAYS = 3;
+export const vitalStates = ["ok", "slow", "loss", "offline", "due"];
+export function vital(s, sys, now) {
+  const left = yes(sys.show_expire) ? daysLeft(s.expire_date, now) : undefined;
+  const due = left <= DUE_DAYS ? left : undefined;
+  const state = !s.online
+    ? "offline"
+    : s.lines.some((x) => x.p === null || x.l === null || x.l > 5)
+      ? "loss"
+      : s.lines.some((x) => x.p >= 300)
+        ? "slow"
+        : due !== undefined
+          ? "due"
+          : "ok";
+  return { state, due };
+}
+export function dueText(days, en = false) {
+  if (days < 0) return en ? "Expired" : "已过期";
+  if (days === 0) return en ? "Due today" : "今天到期";
+  return en ? `Due in ${days}d` : `${days} 天后到期`;
 }
 export function schedule(s, sys, en = false) {
   const absent = en ? "Not set" : "未设置";
@@ -345,6 +392,9 @@ export function info(s, at, net, tf) {
     signal: networkState(lines, online, level),
     lines,
     delay: p.length ? p.reduce((a, b) => a + b) / p.length : undefined,
-    heat: net ? cells(s) : [],
+    // No view draws this any more, so it is only built when asked for.
+    get heat() {
+      return net ? cells(s) : [];
+    },
   };
 }

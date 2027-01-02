@@ -1,18 +1,20 @@
 <script setup>
-import { ref, computed, onMounted, onUnmounted, watch, useId } from "vue";
+// A strip chart. The paper moves left at the pace samples arrive, and the pen
+// rides the curve at the right edge. Hover, tap or arrow keys read any sample.
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { ArrowDownLeft, ArrowUpRight, HardDrive } from "lucide-vue-next";
-import { numeric, size, clock } from "./metrics.js";
+import { numeric, size, clock, stamp } from "./metrics.js";
+import { halt, onVisible, play, useSkin } from "./motion.js";
+import Roll from "./Roll.vue";
 const props = defineProps({
   samples: Array,
   quiet: Boolean,
   en: Boolean,
   large: Boolean,
   disk: Boolean,
+  // Samples across the full width. A short history starts at the right.
+  span: { type: Number, default: 24 },
 });
-const uid = "flow" + useId().replace(/\W/g, ""),
-  el = ref(null),
-  cursor = ref(null),
-  locked = ref(false);
 const names = computed(() =>
   props.disk
     ? props.en
@@ -22,365 +24,389 @@ const names = computed(() =>
       ? ["Down", "Up"]
       : ["下行", "上行"],
 );
-const fields = computed(() =>
-  props.disk ? ["read", "write"] : ["down", "up"],
-);
-const fixed = ref(null);
-const index = computed(() =>
-  cursor.value === null
-    ? props.samples.length - 1
-    : locked.value
-      ? Math.max(
-          0,
-          props.samples.findIndex((p) => p.timestamp === fixed.value),
-        )
-      : Math.round(cursor.value * (props.samples.length - 1)),
-);
+const fields = computed(() => (props.disk ? ["read", "write"] : ["down", "up"]));
+const graph = ref(null),
+  paper = ref(null),
+  labels = ref(null),
+  marker = ref(null),
+  cursor = ref(null),
+  fixed = ref(null);
+const skin = useSkin();
+const final = computed(() => props.samples.length - 1);
+const index = computed(() => {
+  if (fixed.value !== null)
+    return Math.max(
+      0,
+      props.samples.findIndex((p) => p.timestamp === fixed.value),
+    );
+  if (cursor.value === null) return final.value;
+  const back = Math.round((1 - cursor.value) * (props.span - 1));
+  return Math.max(0, Math.min(final.value, final.value - back));
+});
+const reading = computed(() => cursor.value !== null || fixed.value !== null);
 const point = computed(() => props.samples[index.value] || {});
-const xAt = (i) =>
-  props.samples.length < 2 ? 100 : (i * 100) / (props.samples.length - 1);
-const ceiling = computed(() =>
+
+const PEN = 9; // room for the pen at the right edge
+let w = 0,
+  h = 0,
+  ctx,
+  colors = [],
+  visible = false,
+  shift = 0,
+  pace = 1000,
+  ceiling = 1,
+  goal = 1,
+  fed = 0,
+  arrivedAt = 0,
+  release,
+  observer;
+const peak = () =>
   Math.max(
     1,
-    ...props.samples
-      .flatMap((s) => fields.value.map((k) => s[k]))
-      .filter(numeric),
-  ),
-);
-let frame = 0,
-  observer,
-  visible = true,
-  previous = [],
-  nodes = [];
-function target() {
-  return fields.value.map((k) =>
-    props.samples.map((s) =>
-      numeric(s[k]) ? 48 - (43 * s[k]) / ceiling.value : null,
-    ),
-  );
+    ...props.samples.flatMap((s) => fields.value.map((k) => s[k])).filter(numeric),
+  ) * 1.08;
+const y = (v) => h - 2 - ((h - 9) * v) / ceiling;
+// The curve between two samples: x(t) = 1.5t(1-t) + t³, y eased by smoothstep.
+function between(a, b, f) {
+  let t = f;
+  for (let i = 0; i < 5; i++)
+    t -= (1.5 * t * (1 - t) + t ** 3 - f) / (1.5 - 3 * t + 3 * t * t);
+  return a + (b - a) * t * t * (3 - 2 * t);
 }
-function draw(series) {
-  previous = series;
-  for (let i = 0; i < 2; i++) {
-    const values = series[i],
-      n = values.length,
-      part = nodes[i];
-    if (!part) continue;
-    let path = "",
-      area = "",
-      start = null,
-      lastX,
-      lastY;
-    function close() {
-      if (start !== null) {
-        area += `L${lastX} 50H${start}Z`;
-        start = null;
-      }
-    }
-    for (let j = 0; j < n; j++) {
-      const v = values[j];
-      if (v === null) {
+function draw() {
+  if (!ctx || !w) return;
+  const list = props.samples,
+    n = list.length,
+    edge = w - PEN,
+    step = edge / Math.max(1, props.span - 1),
+    x = (i) => edge - (n - 1 - i - shift) * step;
+  ctx.clearRect(0, 0, w, h);
+  ctx.lineCap = ctx.lineJoin = "round";
+  // Ruled paper. The ticks travel with the samples.
+  ctx.strokeStyle = ctx.fillStyle = colors[2];
+  ctx.globalAlpha = 0.16;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = n - 1; i > n - 2 - props.span; i--) {
+    if ((fed - (n - 1 - i)) % 6) continue;
+    const at = Math.round(x(i)) + 0.5;
+    if (at <= edge) (ctx.moveTo(at, 0), ctx.lineTo(at, h));
+  }
+  ctx.moveTo(0, h - 0.5);
+  ctx.lineTo(w, h - 0.5);
+  ctx.stroke();
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, edge, h);
+  ctx.clip();
+  const start = Math.max(0, Math.floor(n - 1 - shift - props.span));
+  fields.value.forEach((k, j) => {
+    const line = new Path2D(),
+      area = new Path2D();
+    let from = null,
+      px,
+      py;
+    const close = () => {
+      if (from === null) return;
+      area.lineTo(px, h);
+      area.lineTo(from, h);
+      area.closePath();
+      from = null;
+    };
+    for (let i = start; i < n; i++) {
+      const v = list[i][k];
+      if (!numeric(v)) {
         close();
         continue;
       }
-      const x = n < 2 ? 300 : Math.round((j * 3000) / (n - 1)) / 10,
-        y = Math.round(v * 100) / 100;
-      let segment = `M${x} ${y}`;
-      if (start !== null) {
-        const mid = (lastX + x) / 2;
-        segment = `C${mid} ${lastY} ${mid} ${y} ${x} ${y}`;
-      } else start = x;
-      path += segment;
-      area += segment;
-      lastX = x;
-      lastY = y;
+      const cx = x(i),
+        cy = y(v);
+      if (from === null) {
+        line.moveTo(cx, cy);
+        area.moveTo(cx, cy);
+        from = cx;
+      } else {
+        const mid = (px + cx) / 2;
+        line.bezierCurveTo(mid, py, mid, cy, cx, cy);
+        area.bezierCurveTo(mid, py, mid, cy, cx, cy);
+      }
+      px = cx;
+      py = cy;
     }
     close();
-    part.line.setAttribute("d", path);
-    part.fill.setAttribute("d", area);
-    part.dot.style.display = numeric(values.at(-1)) ? "" : "none";
-    part.dot.style.top = (values.at(-1) || 0) * 2 + "%";
-  }
-}
-function paint(animate = true) {
-  cancelAnimationFrame(frame);
-  const dest = target();
-  if (!visible || document.hidden) return;
-  if (!animate || props.quiet || previous[0]?.length < 2 || !previous.length)
-    return draw(dest);
-  // Map the last rendered curve to the incoming sample count. Never write tweened points back to the feed.
-  const from = dest.map((arr, k) =>
-    arr.map((v, i) => {
-      const a = previous[k];
-      const f = ((a.length - 1) * i) / Math.max(1, arr.length - 1),
-        j = Math.floor(f),
-        l = a[j],
-        r = a[Math.ceil(f)];
-      return numeric(l) && numeric(r) ? l + (r - l) * (f - j) : v;
-    }),
-  );
-  const t0 = performance.now();
-  const step = (t) => {
-    const u = Math.min(1, Math.max(0, (t - t0) / 540));
-    const f = 1 - (1 - u) ** 3 * (1 + 3 * u);
-    if (u >= 1 || !visible || props.quiet) {
-      draw(dest);
-      return;
-    }
-    draw(
-      dest.map((a, k) =>
-        a.map((v, j) =>
-          v === null ? null : from[k][j] + (v - from[k][j]) * f,
-        ),
-      ),
-    );
-    frame = requestAnimationFrame(step);
-  };
-  frame = requestAnimationFrame(step);
-  nodes.forEach((node, i) => {
-    if (Math.abs(dest[i].at(-1) - from[i].at(-1)) > 1)
-      node.dot.animate(
-        [
-          { scale: "1" },
-          { scale: "1.8", offset: 0.43 },
-          { scale: ".82", offset: 0.69 },
-          { scale: "1" },
-        ],
-        { duration: 510, easing: "ease-out" },
-      );
+    const fill = ctx.createLinearGradient(0, 0, 0, h);
+    fill.addColorStop(0, colors[j]);
+    fill.addColorStop(1, "transparent");
+    ctx.fillStyle = fill;
+    ctx.globalAlpha = j ? 0.13 : 0.36;
+    ctx.fill(area);
+    ctx.strokeStyle = colors[j];
+    ctx.globalAlpha = 0.2;
+    ctx.lineWidth = props.large ? 7 : 5;
+    ctx.stroke(line);
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = props.large ? 2 : 1.6;
+    ctx.stroke(line);
   });
+  ctx.restore();
+  const dot = (cx, cy, color, r) => {
+    ctx.fillStyle = color;
+    ctx.globalAlpha = 0.24;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 2.3, 0, 7);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, 7);
+    ctx.fill();
+  };
+  const head = n - 1 - shift,
+    lo = Math.floor(head);
+  fields.value.forEach((k, j) => {
+    const a = list[lo]?.[k],
+      b = list[Math.ceil(head)]?.[k];
+    if (!numeric(a) || !numeric(b)) return;
+    dot(edge, y(head === lo ? a : between(a, b, head - lo)), colors[j], 2.6);
+  });
+  if (!reading.value || !n) return;
+  const at = Math.max(0, Math.min(edge, x(index.value)));
+  ctx.strokeStyle = colors[2];
+  ctx.globalAlpha = 0.8;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(at, 0);
+  ctx.lineTo(at, h);
+  ctx.stroke();
+  fields.value.forEach((k, j) => {
+    if (numeric(point.value[k])) dot(at, y(point.value[k]), colors[j], 3);
+  });
+  if (marker.value)
+    marker.value.style.transform = `translateX(${at}px) translateX(-${(100 * at) / w}%)`;
+}
+function advance(dt) {
+  if (!visible || props.quiet) return false;
+  shift = Math.max(0, shift - (dt / pace) * Math.max(1, shift));
+  ceiling += (goal - ceiling) * (1 - Math.exp(-dt / 220));
+  const settled = Math.abs(goal - ceiling) < goal * 0.003;
+  if (settled) ceiling = goal;
+  draw();
+  return shift > 0 || !settled;
+}
+function settle() {
+  shift = 0;
+  ceiling = goal = peak();
+  draw();
+}
+function paint() {
+  const probes = labels.value.querySelectorAll("[data-series]");
+  colors = [...probes].map((p) => getComputedStyle(p).color);
+  colors.push(getComputedStyle(graph.value).color);
+  draw();
+}
+function resize() {
+  const ratio = Math.min(2, devicePixelRatio || 1);
+  w = graph.value.clientWidth;
+  h = graph.value.clientHeight;
+  paper.value.width = Math.round(w * ratio);
+  paper.value.height = Math.round(h * ratio);
+  ctx = paper.value.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  draw();
 }
 onMounted(() => {
-  nodes = [0, 1].map((i) => ({
-    line: el.value.querySelector(".stroke" + i),
-    fill: el.value.querySelector(".fill" + i),
-    dot: el.value.querySelector(".dot" + i),
-  }));
-  paint(false);
-  observer = new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
-    if (visible) paint(false);
+  fed = props.samples.length;
+  goal = ceiling = peak();
+  paint();
+  observer = new ResizeObserver(resize);
+  observer.observe(graph.value);
+  release = onVisible(graph.value, (v) => {
+    visible = v;
+    if (v) settle();
   });
-  observer.observe(el.value);
 });
 watch(
   () => props.samples,
-  () => {
-    if (locked.value && !props.samples.some((p) => p.timestamp === fixed.value))
+  (list, old) => {
+    const seen = stamp(old?.at(-1)?.timestamp || 0),
+      fresh = list.filter((p) => stamp(p.timestamp) > seen).length;
+    if (
+      fixed.value !== null &&
+      !list.some((p) => p.timestamp === fixed.value)
+    )
       reset();
-    paint();
+    fed += fresh;
+    goal = peak();
+    if (!visible || props.quiet || old.length < 2 || fresh >= props.span)
+      return settle();
+    if (!fresh) return play(advance);
+    const t = performance.now();
+    if (arrivedAt) {
+      const gap = Math.min(5000, Math.max(300, (t - arrivedAt) / fresh));
+      pace += (gap - pace) * 0.4;
+    }
+    arrivedAt = t;
+    shift = Math.min(4, shift + fresh);
+    play(advance);
   },
 );
-watch(
-  () => props.quiet,
-  () => paint(false),
-);
+watch(() => props.quiet, settle);
+watch([index, reading], () => nextTick(draw));
+watch(skin, () => nextTick(paint));
 onUnmounted(() => {
-  cancelAnimationFrame(frame);
+  halt(advance);
+  release?.();
   observer?.disconnect();
 });
 function move(e) {
-  if (locked.value) return;
-  const b = el.value.getBoundingClientRect();
-  cursor.value = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width));
+  if (fixed.value !== null) return;
+  const r = graph.value.getBoundingClientRect();
+  cursor.value = Math.min(1, Math.max(0, (e.clientX - r.left) / (r.width - PEN)));
 }
 function pin(e) {
-  if (locked.value) {
-    locked.value = false;
-    cursor.value = null;
-    return;
-  }
+  if (fixed.value !== null) return reset();
   move(e);
-  fixed.value = point.value.timestamp;
-  locked.value = true;
+  fixed.value = point.value.timestamp ?? null;
+}
+function nudge(by) {
+  fixed.value = null;
+  const i = Math.max(0, Math.min(final.value, index.value + by));
+  cursor.value = 1 - (final.value - i) / (props.span - 1);
 }
 function reset() {
   cursor.value = null;
-  locked.value = false;
+  fixed.value = null;
 }
 </script>
 <template>
-  <div class="flow" :class="{ bigFlow: large, ioFlow: disk }" @click.stop>
-    <div class="flowLabels">
-      <div v-for="(k, i) in fields" :key="k" :class="'dir' + i">
-        <HardDrive v-if="disk" /><ArrowDownLeft v-else-if="!i" /><ArrowUpRight
-          v-else
-        /><span>{{ names[i] }}</span
-        ><b :title="numeric(point[k]) ? `${point[k]} B/s` : ''">{{
-          size(point[k], true)
-        }}</b>
+  <div class="flow" :class="{ largeFlow: large, diskFlow: disk }" @click.stop>
+    <div ref="labels" class="flowLabels">
+      <div v-for="(k, i) in fields" :key="k">
+        <span class="flowName" :class="'series' + i" :data-series="i"
+          ><HardDrive v-if="disk" /><ArrowDownLeft v-else-if="!i" /><ArrowUpRight
+            v-else
+          />{{ names[i] }}</span
+        ><b :title="numeric(point[k]) ? `${Math.round(point[k])} B/s` : ''"
+          ><Roll :text="size(point[k], true)" :value="point[k]"
+        /></b>
       </div>
     </div>
     <div
+      ref="graph"
       class="flowGraph"
-      ref="el"
-      @pointermove="move"
-      @pointerleave="!locked && reset()"
-      @click="pin"
-      @blur="reset"
       tabindex="0"
       role="slider"
       :aria-label="names.join(' / ')"
       :aria-valuenow="index"
       :aria-valuemin="0"
-      :aria-valuemax="Math.max(0, samples.length - 1)"
+      :aria-valuemax="Math.max(0, final)"
       :aria-valuetext="fields.map((k) => size(point[k], true)).join(' / ')"
-      @keydown.left.prevent="cursor = xAt(Math.max(0, index - 1)) / 100"
-      @keydown.right.prevent="
-        cursor = xAt(Math.min(samples.length - 1, index + 1)) / 100
-      "
+      @pointermove="move"
+      @pointerleave="fixed === null && reset()"
+      @click="pin"
+      @blur="reset"
+      @keydown.left.prevent="nudge(-1)"
+      @keydown.right.prevent="nudge(1)"
       @keydown.esc.stop="reset"
     >
-      <svg viewBox="0 0 300 50" preserveAspectRatio="none" aria-hidden="true">
-        <path
-          d="M0 12H300M0 25H300M0 38H300M0 49H300"
-          fill="none"
-          stroke="currentColor"
-          opacity=".15"
-          stroke-dasharray="2 3"
-          vector-effect="non-scaling-stroke"
-        />
-        <g v-for="(k, i) in fields" :key="k" :class="'dir' + i">
-          <defs>
-            <linearGradient :id="uid + i" x1="0" x2="0" y1="0" y2="1">
-              <stop stop-color="currentColor" stop-opacity=".32" />
-              <stop offset="1" stop-color="currentColor" stop-opacity=".015" />
-            </linearGradient>
-          </defs>
-          <path :class="'fill' + i" :fill="`url(#${uid + i})`" />
-          <path
-            :class="'stroke' + i"
-            fill="none"
-            stroke="currentColor"
-            :stroke-width="large ? 2.3 : 1.75"
-            stroke-linecap="round"
-            vector-effect="non-scaling-stroke"
-          />
-        </g></svg
-      ><i v-for="i in [0, 1]" :class="['flowDot', 'dot' + i, 'dir' + i]"></i>
-      <span v-if="samples.length < 2" class="waitingFlow">{{
+      <canvas ref="paper" aria-hidden="true"></canvas>
+      <span v-if="samples.length < 2" class="flowWait">{{
         en ? "Waiting for next sample" : "等待下一次采样"
       }}</span>
-      <div
-        v-if="cursor !== null"
-        class="flowCursor"
-        :style="{ left: xAt(index) + '%' }"
-      >
-        <small :style="{ transform: `translateX(-${xAt(index)}%)` }">{{
-          clock(point.timestamp)
-        }}</small>
-      </div>
+      <small v-show="reading" ref="marker" class="flowTime">{{
+        clock(point.timestamp)
+      }}</small>
     </div>
   </div>
 </template>
 <style>
 .flow {
   min-width: 0;
-  --receive: var(--blue);
-  --send: var(--teal);
 }
-.dir0 {
-  color: var(--receive);
+.series0 {
+  color: var(--recv);
 }
-.dir1 {
+.series1 {
   color: var(--send);
 }
-.flowLabels,
-.flowLabels > div {
+.flowLabels {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.flowLabels > div + div {
+  text-align: right;
+}
+.flowName {
   display: flex;
   align-items: center;
   gap: 4px;
+  font-size: 12px;
 }
-.flowLabels {
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.flowLabels > div {
-  font-size: 11px;
-  font-weight: 600;
+.flowLabels > div + div .flowName {
+  justify-content: flex-end;
 }
 .flowLabels b {
-  font-size: 12px;
-  font-weight: 600;
+  display: block;
   color: var(--ink);
+  font-weight: 500;
+  font-size: 27px;
+  letter-spacing: -0.015em;
+}
+.flowLabels b .fixed:last-child {
+  font-size: 0.56em;
+  font-weight: 500;
+  color: var(--soft);
+  letter-spacing: 0;
 }
 .flowGraph {
-  height: 38px;
   position: relative;
-  margin: 5px 4px 0 0;
+  height: 46px;
+  margin-top: 4px;
   color: var(--soft);
   cursor: crosshair;
   touch-action: pan-y;
-  outline-offset: 3px;
+  border-radius: 6px;
 }
-.flowGraph svg {
-  display: block;
+.flowGraph canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  overflow: visible;
+  mask-image: linear-gradient(90deg, transparent, #000 16%);
 }
-.flowDot {
-  width: 6px;
-  height: 6px;
+.flowTime {
   position: absolute;
-  right: 0;
-  translate: 50% -50%;
-  background: currentColor;
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 3px color-mix(in srgb, currentColor 15%, transparent),
-    0 0 10px currentColor;
-}
-.flowCursor {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-left: 1px dashed currentColor;
+  left: 0;
+  top: -19px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  color: var(--plate);
+  background: var(--ink);
+  font-family: var(--figures);
+  font-size: 12px;
+  font-weight: 600;
   pointer-events: none;
 }
-.flowCursor small {
-  position: absolute;
-  border-radius: 5px;
-  background: var(--ink);
-  color: var(--panel);
-  padding: 2px 5px;
-  white-space: nowrap;
-  z-index: 1;
-}
-.waitingFlow {
+.flowWait {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 11px;
-}
-.bigFlow .flowGraph {
-  height: clamp(62px, 5.2vw, 94px);
-  margin-top: 10px;
-}
-.bigFlow .flowLabels > div {
   font-size: 12px;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 1px 4px;
 }
-.bigFlow b {
-  grid-column: 1/-1;
-  font-size: clamp(17px, 1.48vw, 26px);
-  letter-spacing: -0.04em;
+.largeFlow .flowLabels b {
+  font-size: 43px;
+  font-weight: 400;
+  letter-spacing: -0.035em;
 }
-.bigFlow .flowLabels > div:nth-child(2) {
-  text-align: right;
-  grid-template-columns: 1fr auto;
+.largeFlow .flowGraph {
+  height: 104px;
+  margin-top: 8px;
 }
-.bigFlow .dir1 svg {
-  justify-self: end;
+.diskFlow .flowLabels b {
+  font-size: 18px;
 }
-.ioFlow .flowGraph {
-  height: 27px;
-}
-.ioFlow {
-  grid-column: 1/-1;
+.diskFlow .flowGraph {
+  height: 34px;
 }
 </style>

@@ -8,7 +8,7 @@
   >
     <div class="v3-world-map-canvas" @mouseleave="clearHoverPin">
       <div class="mapToolbar" @keydown.esc.stop="expanded = false">
-        <span><Globe2 />{{ en ? "Node locations" : "节点分布" }}</span>
+        <span>{{ en ? "Node locations" : "节点分布" }}</span>
         <div class="mapModes">
           <template v-if="hasLatency">
             <button :aria-pressed="mode === 'ping'" @click="mode = 'ping'">
@@ -37,65 +37,24 @@
         </div>
       </div>
       <div class="mapViewport" ref="viewport">
+        <div class="mapStage">
+        <!-- Land, contours and dots, drawn on the screen's own pixels. -->
+        <canvas ref="world" class="mapWorld" aria-hidden="true"></canvas>
+        <!-- Routes move every frame, so they have a layer of their own. -->
+        <canvas
+          ref="routes"
+          class="mapRoutes"
+          :data-arc-count="mapArcs.length"
+          aria-hidden="true"
+        ></canvas>
         <svg
           ref="mapSvg"
-          shape-rendering="geometricPrecision"
-          text-rendering="geometricPrecision"
           :viewBox="`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`"
-          class="v3-world-map-svg"
+          class="v3-world-map-svg mapPins"
           preserveAspectRatio="xMidYMid meet"
-          role="img"
-          aria-label="Global Server Geography Map"
+          role="group"
+          :aria-label="en ? 'Node locations' : '节点分布'"
         >
-          <defs>
-            <linearGradient id="shelf" x1="0" y1="0" x2=".2" y2="1">
-              <stop stop-color="var(--map-land)" />
-              <stop offset="1" stop-color="var(--coast-depth)" />
-            </linearGradient>
-            <radialGradient id="v3OceanGrad" cx="49%" cy="50%" r="64%">
-              <stop offset="0%" stop-color="var(--map-ocean-center)" />
-              <stop offset="100%" stop-color="var(--map-ocean-edge)" />
-            </radialGradient>
-            <pattern
-              id="v3LandStipple"
-              width="6"
-              height="6"
-              patternUnits="userSpaceOnUse"
-            >
-              <circle cx="2" cy="2" r="1.32" fill="var(--map-stipple)" />
-            </pattern>
-            <linearGradient
-              id="v3PacificArcGrad"
-              x1="0%"
-              y1="0%"
-              x2="100%"
-              y2="0%"
-            >
-              <stop
-                offset="0%"
-                stop-color="var(--status-normal)"
-                stop-opacity="0.48"
-              />
-              <stop
-                offset="50%"
-                stop-color="var(--accent)"
-                stop-opacity="0.92"
-              />
-              <stop
-                offset="100%"
-                stop-color="var(--status-good)"
-                stop-opacity="0.58"
-              />
-            </linearGradient>
-          </defs>
-
-          <!-- Soft Radial Ocean Bathymetry Base -->
-          <rect
-            :width="MAP_WIDTH"
-            :height="MAP_HEIGHT"
-            fill="url(#v3OceanGrad)"
-          />
-
           <!-- Fine 30° Geographic Graticule Grid -->
           <g v-once class="v3-map-graticule" aria-hidden="true">
             <line
@@ -106,74 +65,33 @@
               :x2="MAP_WIDTH"
               :y2="g.y"
               stroke="var(--map-grid)"
-              :stroke-width="g.isEquator ? 0.85 : 0.55"
-              :stroke-dasharray="g.isEquator ? '4 4' : '2 6'"
+              stroke-width="0.6"
             />
             <line
               v-for="g in MAP_GRATICULE_LONS"
               :key="`lon-${g.lon}`"
               :x1="g.x"
-              y1="10"
+              y1="6"
               :x2="g.x"
               y2="296"
               stroke="var(--map-grid)"
-              :stroke-width="g.isCenter ? 0.8 : 0.5"
-              :stroke-dasharray="g.isCenter ? '3 4' : '2 6'"
+              stroke-width="0.6"
             />
             <g class="v3-map-ruler">
+              <path :d="ticks" stroke="var(--map-ruler)" stroke-width="0.6" />
               <template v-for="g in MAP_GRATICULE_LONS" :key="`tick-${g.lon}`">
-                <line
-                  v-if="g.major"
-                  :x1="g.x"
-                  y1="296"
-                  :x2="g.x"
-                  y2="300"
-                  stroke="var(--map-grid)"
-                  stroke-width="0.9"
-                />
                 <text
                   v-if="g.major"
                   :x="g.x"
                   y="313"
                   text-anchor="middle"
-                  font-size="12"
+                  font-size="11"
                   class="v3-map-ruler-text mono"
                 >
                   {{ g.label }}
                 </text>
               </template>
             </g>
-          </g>
-
-          <!-- Soft Coastal Relief Halo -->
-          <g v-once class="v3-map-land-halo" aria-hidden="true">
-            <path
-              v-for="land in WORLD_LAND_PATHS"
-              :key="`halo-${land.id}`"
-              :d="land.d"
-              class="v3-land-halo-path"
-            />
-          </g>
-
-          <!-- Publication-Grade World Landmass Contours (Pacific-Centered 150°E) -->
-          <g v-once class="v3-map-land" aria-hidden="true">
-            <path
-              v-for="land in WORLD_LAND_PATHS"
-              :key="land.id"
-              :d="land.d"
-              class="v3-land-path"
-            />
-          </g>
-
-          <!-- Editorial Print Halftone Stipple Texture -->
-          <g v-once class="v3-map-land-texture" aria-hidden="true">
-            <path
-              v-for="land in WORLD_LAND_PATHS"
-              :key="`tex-${land.id}`"
-              :d="land.d"
-              fill="url(#v3LandStipple)"
-              stroke="none"
-            />
           </g>
 
           <!-- Single-Region Outward Star Radar Probe Waves -->
@@ -238,70 +156,6 @@
             />
           </g>
 
-          <!-- Multi-Directional Bidirectional Mesh Routing Arcs (<= 12) -->
-          <g
-            v-else
-            class="v3-map-arcs"
-            :data-arc-count="mapArcs.length"
-            aria-hidden="true"
-          >
-            <g
-              v-for="arc in mapArcs"
-              :key="arc.code"
-              :data-arc-key="arc.code"
-              :class="{
-                dimArc: focusCode && !arc.code.split('-').includes(focusCode),
-              }"
-            >
-              <path
-                :d="arc.d"
-                fill="none"
-                stroke="url(#v3PacificArcGrad)"
-                stroke-width="6"
-                stroke-linecap="round"
-                opacity="0.14"
-              />
-              <path
-                :d="arc.d"
-                fill="none"
-                stroke="url(#v3PacificArcGrad)"
-                stroke-width="1.95"
-                stroke-dasharray="11 4"
-                class="v3-orbital-path"
-                :class="{ 'is-animated': showParticles }"
-              />
-              <!-- Forward Flow Particle (A -> B, warm terracotta/accent) -->
-              <circle
-                v-if="showParticles"
-                r="3.4"
-                fill="var(--accent)"
-                class="v3-orbital-particle is-fwd"
-                data-particle-dir="fwd"
-              >
-                <animateMotion
-                  :dur="arc.durFwd"
-                  repeatCount="indefinite"
-                  :path="arc.d"
-                />
-              </circle>
-              <!-- Reverse Return Particle (B -> A, staggered emerald/cyan) -->
-              <circle
-                v-if="showParticles"
-                r="2.8"
-                fill="var(--ocean-teal)"
-                class="v3-orbital-particle is-rev"
-                data-particle-dir="rev"
-              >
-                <animateMotion
-                  :dur="arc.durRev"
-                  :begin="arc.beginRev"
-                  repeatCount="indefinite"
-                  :path="arc.dRev"
-                />
-              </circle>
-            </g>
-          </g>
-
           <!-- Uncapped Geographic Region Pins, Micro-Satellites & Frosted Pill Badges -->
           <g
             v-for="pin in mapPins"
@@ -312,7 +166,7 @@
               pin.statusClass,
               {
                 active: selectedRegion === pin.code,
-                'is-hovered': hoveredPinCode === pin.code,
+                'is-hovered': focusCode === pin.code,
                 'is-newly-online': newlyOnlineRegions.has(pin.code),
               },
             ]"
@@ -347,15 +201,6 @@
               )
             "
           >
-            <!-- Soft Breathing Pulse Ripple for Active Online Pins -->
-            <circle
-              v-if="pin.online > 0 && showParticles"
-              r="11"
-              fill="none"
-              :stroke="pin.colorVar"
-              stroke-width="1.2"
-              class="v3-pin-breath-ring"
-            />
             <!-- Dynamic Radar Online Expansion Ripple when New Server/Region Joins -->
             <circle
               v-if="newlyOnlineRegions.has(pin.code)"
@@ -367,18 +212,17 @@
               data-radar-burst="true"
             />
             <circle
-              r="13"
+              r="11"
               class="v3-pin-halo"
               :fill="pin.colorVar"
               fill-opacity="0.14"
             />
             <circle
-              r="8.4"
+              r="8.2"
               fill="none"
               :stroke="pin.colorVar"
-              stroke-width="0.9"
-              stroke-dasharray="2 2"
-              opacity="0.56"
+              stroke-width="0.6"
+              opacity="0.45"
             />
 
             <!-- Multi-Server Micro-Satellite Dots around Pin -->
@@ -392,28 +236,28 @@
                 :key="sIdx"
                 :cx="sat.x"
                 :cy="sat.y"
-                r="1.75"
+                r="1.3"
                 :fill="sat.online ? pin.colorVar : 'var(--status-muted)'"
-                stroke="var(--surface-card)"
-                stroke-width="0.6"
               />
             </g>
 
             <circle
-              r="5.4"
+              r="4.4"
               fill="var(--surface-card)"
               :stroke="
-                selectedRegion === pin.code ? 'var(--accent)' : pin.colorVar
+                selectedRegion === pin.code ? 'var(--ink)' : pin.colorVar
               "
-              :stroke-width="selectedRegion === pin.code ? 2.1 : 1.5"
+              :stroke-width="selectedRegion === pin.code ? 1.7 : 1.1"
             />
-            <circle r="2.6" :fill="pin.colorVar" />
+            <circle r="1.9" :fill="pin.colorVar" />
 
             <path
-              :d="`M0 0 L${pin.labelDx} ${pin.labelDy}`"
+              :d="pin.leader"
+              fill="none"
               :stroke="pin.colorVar"
-              stroke-width="1.3"
-              opacity=".48"
+              stroke-width="0.9"
+              stroke-linejoin="round"
+              opacity=".7"
             />
             <g
               class="pinTag"
@@ -421,63 +265,49 @@
             >
               <rect
                 :x="-pin.pillW / 2"
-                y="-12"
+                y="-13"
                 :width="pin.pillW"
-                height="32"
-                rx="10"
-                fill="#103d65"
-                opacity=".12"
-              />
-              <rect
-                :x="-pin.pillW / 2"
-                y="-16"
-                :width="pin.pillW"
-                height="32"
-                rx="10"
+                height="26"
+                rx="7"
                 fill="var(--surface-elevated)"
                 :stroke="pin.colorVar"
-                :stroke-opacity="selectedRegion === pin.code ? 1 : 0.36"
+                :stroke-opacity="selectedRegion === pin.code ? 1 : 0.42"
                 vector-effect="non-scaling-stroke"
               />
               <text
-                :x="-pin.pillW / 2 + 10"
-                y="5.2"
-                font-weight="700"
-                font-size="15"
+                :x="-pin.pillW / 2 + 9"
+                y="4.8"
+                font-weight="600"
+                font-size="13.5"
                 fill="var(--ink)"
               >
                 {{ pin.code }}
               </text>
-              <path
-                :d="`M${-pin.pillW / 2 + 40} -8v16`"
-                stroke="var(--line)"
-                stroke-width="1.5"
-              />
               <text
-                :x="pin.pillW / 2 - 10"
-                y="5.6"
+                :x="pin.pillW / 2 - 9"
+                y="4.8"
                 text-anchor="end"
-                font-weight="700"
-                font-size="16"
+                font-weight="500"
+                font-size="14.5"
                 :fill="pin.colorVar"
               >
                 {{ pin.metric }}
               </text>
               <g
                 v-if="pin.hasOffline"
-                :transform="`translate(${pin.pillW / 2 - 1},-13)`"
+                :transform="`translate(${pin.pillW / 2 - 2},-12)`"
               >
                 <circle
-                  r="10"
-                  fill="#c32742"
-                  stroke="var(--panel)"
-                  stroke-width="2"
+                  r="7.6"
+                  fill="var(--v-offline)"
+                  stroke="var(--surface-card)"
+                  stroke-width="1.6"
                 />
                 <text
                   text-anchor="middle"
-                  y="4.5"
-                  font-size="13"
-                  font-weight="700"
+                  y="3.7"
+                  font-size="10.5"
+                  font-weight="600"
                   fill="#fff"
                 >
                   {{ pin.total - pin.online }}
@@ -486,6 +316,7 @@
             </g>
           </g>
         </svg>
+        </div>
       </div>
       <div class="mapLegend" v-if="hasLatency && mode === 'ping'">
         <span :style="{ color: pingColor(0) }">&lt;120</span
@@ -555,9 +386,9 @@
 import { computed, ref, watch, onUnmounted, nextTick } from "vue";
 const mapSvg = ref(null),
   viewport = ref(null),
-  mapWidth = ref(720);
+  mapWidth = ref(0);
 const tagScale = computed(() =>
-  Math.max(0.76, Math.min(1.48, 560 / mapWidth.value)),
+  Math.max(0.76, Math.min(1.48, 560 / (mapWidth.value || 720))),
 );
 watch(mapSvg, (svg, old, cleanup) => {
   if (!svg) return;
@@ -573,28 +404,34 @@ watch(expanded, async () => {
   const v = viewport.value;
   if (v) v.scrollLeft = Math.max(0, (v.scrollWidth - v.clientWidth) / 2);
 });
-import { Globe2, Maximize2, Minimize2 } from "lucide-vue-next";
+import { Maximize2, Minimize2 } from "lucide-vue-next";
 import { pingColor, pingText, numeric } from "./metrics.js";
+import { halt, onVisible, play, useSkin } from "./motion.js";
+import { daylight, outline, sun } from "./world.js";
 import {
   getRegionPoint,
   MAP_HEIGHT,
   MAP_WIDTH,
   MAP_GRATICULE_LATS,
   MAP_GRATICULE_LONS,
-  WORLD_LAND_PATHS,
 } from "../utils/worldMapData.js";
 const props = defineProps({
   rows: Array,
   selectedRegion: String,
   en: Boolean,
   quiet: Boolean,
+  // Region under the pointer elsewhere on the page.
+  lead: String,
 });
-defineEmits(["select-region"]);
+const emit = defineEmits(["select-region", "hover-region"]);
 const lang = computed(() => (props.en ? "en" : "zh")),
   showParticles = computed(() => !props.quiet);
 const hoveredPinCode = ref(""),
-  setHoverPin = (c) => (hoveredPinCode.value = c),
-  clearHoverPin = () => (hoveredPinCode.value = "");
+  setHoverPin = (c) => {
+    hoveredPinCode.value = c;
+    emit("hover-region", c);
+  },
+  clearHoverPin = () => setHoverPin("");
 const t = (key, args = {}) =>
   ({
     mapTooltipOnline: ["在线", "Online"],
@@ -607,6 +444,7 @@ const hasLatency = computed(() => props.rows.some((s) => s.lines.length));
 const focusCode = computed(
   () =>
     hoveredPinCode.value ||
+    (mapPins.value.some((p) => p.code === props.lead) ? props.lead : "") ||
     (props.selectedRegion === "ALL" ? "" : props.selectedRegion),
 );
 const newlyOnlineRegions = ref(new Set());
@@ -697,7 +535,7 @@ const mapPins = computed(() => {
       : latency
         ? pingText(item.avgPing)
         : `${item.online}/${item.total}`;
-    const pillW = Math.max(94, 58 + (latency ? 62 : metric.length * 10));
+    const pillW = Math.max(74, 46 + (latency ? 44 : metric.length * 9));
     const boxWidth = pillW * tagScale.value;
     const shade = !item.online
       ? "var(--rtt-high)"
@@ -760,6 +598,13 @@ const mapPins = computed(() => {
       [34, 22],
       [-34, 22],
       [0, -40],
+      [0, 64],
+      [64, -46],
+      [-64, -46],
+      [70, 44],
+      [-70, 44],
+      [0, -72],
+      [0, 92],
     ];
     for (const [ox, oy] of offsets) {
       const tx = clampX(pt.x + labelDx + ox);
@@ -767,7 +612,7 @@ const mapPins = computed(() => {
       const hit = placedLabels.some(
         (b) =>
           Math.abs(tx - b.cx) < (boxWidth + b.w) / 2 + 6 &&
-          Math.abs(ty - b.cy) < 39 * tagScale.value,
+          Math.abs(ty - b.cy) < 32 * tagScale.value,
       );
       if (!hit) {
         cx = tx;
@@ -779,14 +624,22 @@ const mapPins = computed(() => {
     labelDx = Math.round((cx - pt.x) * 10) / 10;
     labelDy = Math.round((cy - pt.y) * 10) / 10;
 
+    // The leader leaves the site at an angle and runs level into its tag.
+    const side = Math.sign(labelDx) || 1,
+      reach = Math.abs(labelDx) - boxWidth / 2;
+    const leader =
+      reach > 8
+        ? `M0 0L${side * (reach - 6)} ${labelDy}H${side * reach}`
+        : `M0 0L0 ${labelDy - Math.sign(labelDy) * 13 * tagScale.value}`;
+
     // Micro-satellite dots when region hosts multiple servers
     const satCount = item.total > 1 ? item.total : 0;
     const satellites = [];
     for (let i = 0; i < satCount; i += 1) {
       const ang = -Math.PI / 2 + (i * Math.PI * 2) / satCount;
       satellites.push({
-        x: Math.round(Math.cos(ang) * 11.4 * 10) / 10,
-        y: Math.round(Math.sin(ang) * 11.4 * 10) / 10,
+        x: Math.round(Math.cos(ang) * 8.2 * 10) / 10,
+        y: Math.round(Math.sin(ang) * 8.2 * 10) / 10,
         online: item.servers[i].online,
       });
     }
@@ -815,6 +668,7 @@ const mapPins = computed(() => {
       pillW,
       labelDx,
       labelDy,
+      leader,
       satellites,
       previewServers,
       extraCount,
@@ -923,546 +777,536 @@ const mapArcs = computed(() => {
       18,
       Math.min(282, Math.min(a.y, b.y) + lift * curveSign),
     );
-    const cx = (mx + ((idx % 3) - 1) * 8).toFixed(1);
-    const cy = my.toFixed(1);
+    const cx = mx + ((idx % 3) - 1) * 8;
+    const cy = my;
     return {
       code: `${a.code}-${b.code}`,
-      d: `M ${a.x} ${a.y} Q ${cx} ${cy} ${b.x} ${b.y}`,
-      dRev: `M ${b.x} ${b.y} Q ${cx} ${cy} ${a.x} ${a.y}`,
-      durFwd: `${(2.5 + (idx % 5) * 0.38).toFixed(2)}s`,
-      durRev: `${(3.05 + ((idx + 2) % 5) * 0.42).toFixed(2)}s`,
-      beginRev: `-${(0.65 + (idx % 4) * 0.45).toFixed(2)}s`,
+      from: a,
+      to: b,
+      cx,
+      cy,
+      // Seconds for a pulse to cross, and where it starts.
+      go: 2.5 + (idx % 5) * 0.38,
+      back: 3.05 + ((idx + 2) % 5) * 0.42,
+      phase: 0.65 + (idx % 4) * 0.45,
     };
   });
 });
+
+// Pulses run both ways along each route and leave a short trail.
+const routes = ref(null),
+  skin = useSkin();
+let ctx,
+  scale = 1,
+  time = 0,
+  idle = 0,
+  visible = false,
+  colors = [],
+  release;
+const along = (r, t) => {
+  const u = 1 - t;
+  return [
+    (u * u * r.from.x + 2 * u * t * r.cx + t * t * r.to.x) * scale,
+    (u * u * r.from.y + 2 * u * t * r.cy + t * t * r.to.y) * scale,
+  ];
+};
+function pulse(r, t, dir, color) {
+  ctx.strokeStyle = ctx.fillStyle = color;
+  ctx.lineCap = "butt";
+  let last = along(r, t);
+  for (let i = 1; i <= 18; i++) {
+    const at = t - dir * i * 0.009;
+    if (at < 0 || at > 1) break;
+    const next = along(r, at);
+    ctx.globalAlpha = 0.95 * (1 - i / 19) ** 1.6;
+    ctx.lineWidth = 2.1 * (1 - i / 26);
+    ctx.beginPath();
+    ctx.moveTo(...last);
+    ctx.lineTo(...next);
+    ctx.stroke();
+    last = next;
+  }
+  ctx.globalAlpha = 1;
+  ctx.beginPath();
+  ctx.arc(...along(r, t), 1.7, 0, 7);
+  ctx.fill();
+}
+function draw() {
+  const c = routes.value;
+  if (!ctx || !c) return;
+  ctx.clearRect(0, 0, c.width, c.height);
+  // Each site lights the land around it.
+  for (const pin of mapPins.value) {
+    const x = pin.x * scale,
+      y = pin.y * scale,
+      r = 62 * scale,
+      glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, probe(pin.colorVar));
+    glow.addColorStop(1, "transparent");
+    ctx.globalAlpha = focusCode.value === pin.code ? 0.3 : 0.15;
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.lineCap = "round";
+  for (const r of mapArcs.value) {
+    const dim =
+      focusCode.value && !r.code.split("-").includes(focusCode.value);
+    const line = ctx.createLinearGradient(...along(r, 0), ...along(r, 1));
+    line.addColorStop(0, colors[0]);
+    line.addColorStop(1, colors[1]);
+    ctx.strokeStyle = line;
+    ctx.beginPath();
+    ctx.moveTo(...along(r, 0));
+    ctx.quadraticCurveTo(r.cx * scale, r.cy * scale, ...along(r, 1));
+    ctx.lineCap = "round";
+    ctx.globalAlpha = dim ? 0.02 : 0.07;
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.globalAlpha = dim ? 0.1 : 0.52;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    if (!showParticles.value || dim) continue;
+    pulse(r, (time / r.go) % 1, 1, colors[0]);
+    pulse(r, 1 - (((time + r.phase) / r.back) % 1), -1, colors[1]);
+  }
+  if (showParticles.value)
+    for (const pin of mapPins.value) {
+      if (!pin.online) continue;
+      const f = ((time + pin.x) % 3.2) / 3.2,
+        size = 1 - (1 - Math.min(1, f / 0.7)) ** 3;
+      ctx.globalAlpha = 0.6 * (1 - size);
+      ctx.strokeStyle = probe(pin.colorVar);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.arc(pin.x * scale, pin.y * scale, (8 + 15 * size) * scale, 0, 7);
+      ctx.stroke();
+    }
+  ctx.globalAlpha = 1;
+}
+const known = new Map();
+function probe(name) {
+  if (!known.has(name)) {
+    routes.value.style.color = name;
+    known.set(name, getComputedStyle(routes.value).color);
+  }
+  return known.get(name);
+}
+// 30 frames a second is plenty for a slow pulse.
+function advance(dt) {
+  if (!visible || !showParticles.value) return false;
+  idle += dt;
+  if (idle < 32) return true;
+  time += idle / 1000;
+  idle = 0;
+  draw();
+  return true;
+}
+function repaint() {
+  if (!routes.value) return;
+  known.clear();
+  colors = [probe("var(--accent)"), probe("var(--send)")];
+  draw();
+}
+// ---- the land -------------------------------------------------------------
+// Degree ticks along the foot, longer every thirty.
+const ticks = Array.from({ length: 37 }, (_, i) => {
+  const x = i * 20;
+  return `M${x} 296v${i % 3 ? 2.5 : 5}`;
+}).join("");
+const world = ref(null);
+const sheet = (w, h) => {
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return c.getContext("2d", { willReadFrequently: true });
+};
+let shape, drawnAt = 0;
+function drawWorld() {
+  const c = world.value,
+    w = mapWidth.value;
+  if (!c || !w) return;
+  shape ??= outline();
+  const ratio = Math.min(3, devicePixelRatio || 1),
+    k = (w / MAP_WIDTH) * ratio,
+    W = Math.round(w * ratio),
+    H = Math.round(MAP_HEIGHT * k),
+    px = ratio / k, // one screen pixel, in map units
+    fine = Math.min(1, Math.max(0.6, w / 560)), // thinner marks on a small map
+    now = Date.now(),
+    above = sun(now);
+  drawnAt = now;
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d"),
+    t = sheet(W, H);
+  for (const x of [g, t]) {
+    x.setTransform(k, 0, 0, k, 0, 0);
+    x.lineJoin = "round";
+  }
+  // Night to day across the map, for the land and its coast.
+  const shade = (night, day) => {
+    const fill = g.createLinearGradient(0, 0, MAP_WIDTH, 0);
+    for (let i = 0; i <= 24; i++) {
+      const d = daylight((i / 24) * MAP_WIDTH, 120, above),
+        [red, green, blue, alpha] = night.map((n, q) => n + (day[q] - n) * d);
+      fill.addColorStop(i / 24, `rgb(${red} ${green} ${blue} / ${alpha})`);
+    }
+    return fill;
+  };
+  // Depth contours: hairlines that follow the coast at three distances.
+  for (const [away, alpha] of [
+    [2.6, 0.2],
+    [5.6, 0.12],
+    [9.6, 0.07],
+  ]) {
+    t.globalCompositeOperation = "source-over";
+    t.clearRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+    t.strokeStyle = "#a9bbd6";
+    t.lineWidth = 2 * away;
+    t.stroke(shape.coast);
+    t.globalCompositeOperation = "destination-out";
+    t.lineWidth = 2 * (away - px * 0.9);
+    t.stroke(shape.coast);
+    t.fill(shape.land);
+    g.globalAlpha = alpha;
+    g.drawImage(t.canvas, 0, 0, MAP_WIDTH, MAP_HEIGHT);
+  }
+  g.globalAlpha = 1;
+  g.fillStyle = shade([22, 25, 31, 1], [41, 45, 52, 1]);
+  g.fill(shape.land);
+  g.strokeStyle = shade([128, 145, 174, 0.72], [222, 229, 238, 0.84]);
+  g.lineWidth = 0.75 * fine * px;
+  g.stroke(shape.coast);
+
+  // Dots on whole pixels, on land and clear of the coast, brighter by day.
+  t.globalCompositeOperation = "copy";
+  t.fill(shape.land);
+  t.globalCompositeOperation = "destination-out";
+  t.lineWidth = 2.6 * px;
+  t.stroke(shape.coast);
+  const mask = t.getImageData(0, 0, W, H).data,
+    dot = Math.max(1, Math.round(ratio * fine)),
+    step = Math.max(3, Math.round(3 * ratio * fine)),
+    levels = Array.from({ length: 12 }, () => new Path2D());
+  for (let y = step, row = 0; y < H - step; row++, y += step)
+    for (let x = row % 2 ? step : step + (step >> 1); x < W; x += step) {
+      if (mask[(y * W + x) * 4 + 3] < 250) continue;
+      levels[Math.round(daylight(x / k, y / k, above) * 11)].rect(x, y, dot, dot);
+    }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  levels.forEach((path, i) => {
+    const d = i / 11;
+    g.fillStyle = `rgb(${112 + 116 * d} ${130 + 102 * d} ${164 + 74 * d} / ${0.5 + 0.34 * d})`;
+    g.fill(path);
+  });
+}
+// The terminator moves a quarter of a degree a minute.
+watch(
+  () => props.rows,
+  () => Date.now() - drawnAt > 120000 && drawWorld(),
+);
+
+// Drawing the land takes a few frames, so while the window is being dragged the
+// last drawing is stretched and the sharp one follows when it stops.
+let settle;
+onUnmounted(() => clearTimeout(settle));
+watch(mapWidth, (w, before) => {
+  clearTimeout(settle);
+  if (before) settle = setTimeout(drawWorld, 140);
+  else drawWorld();
+  const ratio = Math.min(2, devicePixelRatio || 1),
+    c = routes.value;
+  if (!c) return;
+  scale = w / MAP_WIDTH;
+  c.width = Math.round(w * ratio);
+  c.height = Math.round(w * ratio * (MAP_HEIGHT / MAP_WIDTH));
+  ctx = c.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  repaint();
+});
+watch(routes, (c) => {
+  release?.();
+  if (!c) return;
+  release = onVisible(c, (v) => {
+    visible = v;
+    if (v) play(advance);
+  });
+});
+watch([showParticles, mapArcs, focusCode], () => {
+  draw();
+  play(advance);
+});
+watch(skin, () => nextTick(repaint));
+onUnmounted(() => {
+  release?.();
+  halt(advance);
+});
 </script>
 <style>
+/* The map is a dot-matrix display set into the glass, so it has one palette. */
 .v3-hero-map-block {
-  --accent: var(--ocean-blue);
-  --status-good: var(--ocean-teal);
-  --status-normal: var(--ocean-blue);
+  --status-good: var(--send);
+  --status-normal: var(--accent);
   --status-muted: var(--rtt-high);
-  --surface-card: var(--panel);
-  --surface-elevated: var(--panel);
-  --border-hairline: var(--line);
-  --border-subtle: var(--line);
-  --r-inner: 15px;
-  --text-primary: var(--ink);
-  --text-muted: var(--soft);
-  --text-secondary: var(--soft);
-  --map-ocean: #e6f0fa;
-  --map-land: #f9fdff;
-  --coast-depth: #b8d5ee;
-  --map-coast: #a3bdd8;
-  --map-grid: #457db337;
-  --map-ocean-center: #f4fbff;
-  --map-ocean-edge: #d6e8f6;
-  --map-coast-glow: #507fba35;
-  --map-stipple: #5784ae59;
-  --map-ruler: #46647f;
-}
-.app[data-scheme="dark"] .v3-hero-map-block {
-  --map-ocean: #101e30;
-  --map-land: #36577a;
-  --coast-depth: #1e3850;
-  --map-coast: #527da1;
-  --map-grid: #90d2ff29;
-  --map-ocean-center: #18304a;
-  --map-ocean-edge: #0e1c30;
-  --map-coast-glow: #4e9cda32;
-  --map-stipple: #81caff5c;
-  --map-ruler: #9ebddb;
-}
-.v3-hero-map-block {
-  container-type: inline-size;
-}
-.geoSurface .v3-world-map-canvas {
-  box-shadow:
-    inset 0 1px 2px #3c66892b,
-    0 1px 0 #ffffff20;
-  isolation: isolate;
-}
-.v3-hero-map-block .v3-land-path {
-  fill: url(#shelf);
-}
-.v3-map-land-halo {
-  transform: translateY(2px);
-}
-.v3-map-arcs > g {
-  transition: opacity 0.25s;
-}
-.dimArc {
-  opacity: 0.18;
-}
-.pinTag text {
-  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
-}
-.mapModes .mapZoom {
-  display: grid;
-  place-items: center;
-  padding: 5px;
-  margin-left: 3px;
-}
-.mapToolbar .mapZoom svg {
-  width: 13px;
-  height: 13px;
-}
-.geoSurface .v3-hero-map-block .v3-world-map-canvas {
-  aspect-ratio: auto;
-  overflow: hidden;
-  background: linear-gradient(
-    175deg,
-    var(--map-ocean-edge),
-    var(--map-ocean-center) 55%,
-    var(--map-ocean-edge)
-  );
-  box-shadow:
-    inset 0 0 0 1px #ffffff22,
-    0 1px 2px #13395b18;
-}
-.mapViewport {
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
-  overscroll-behavior-x: contain;
-}
-.mapViewport .v3-world-map-svg {
-  height: auto;
-  border-radius: 0;
-}
-.mapViewport .v3-land-path {
-  vector-effect: non-scaling-stroke;
-  stroke-width: 0.8;
-}
-.mapViewport .v3-land-halo-path {
-  fill: var(--map-coast-glow);
-  stroke-width: 3.4;
-}
-.mapViewport .v3-map-land-halo {
-  transform: translateY(1.6px);
-}
-.mapViewport .v3-map-land-texture {
-  opacity: 0.38;
-}
-.mapViewport .v3-orbital-path {
-  stroke-width: 1.45;
-  vector-effect: non-scaling-stroke;
-  stroke-linecap: round;
-  stroke-dasharray: 8 3;
-}
-.mapViewport .v3-orbital-particle {
-  stroke-width: 1.2;
-  filter: drop-shadow(0 0 2px var(--ocean-blue));
-}
-.mapViewport .is-rev {
-  filter: drop-shadow(0 0 2px var(--ocean-teal));
-}
-.mapViewport .v3-map-pin:is(:hover, :focus-visible) .pinTag rect {
-  stroke-opacity: 1;
-}
-.mast:has(.mapExpanded) .geoSurface {
-  grid-column: 1/-1;
-}
-.mast:has(.mapExpanded) .networkOverview {
-  grid-column: 1/-1;
-}
-.mapExpanded .mapViewport .v3-world-map-svg {
-  min-width: 760px;
-}
-.mapExpanded .mapViewport {
-  scrollbar-color: var(--map-coast) transparent;
-}
-.v3-hero-map-block .mapToolbar {
+  --surface-card: #0b0c0e;
+  --surface-elevated: #1b1d20;
+  --ocean-blue: var(--accent);
+  --ocean-teal: var(--send);
+  --map-coast: #4b5058;
+  --map-grid: #c3ccd614;
+  --map-ruler: #858c94;
   position: relative;
-  inset: auto;
-  padding: 7px 10px 0;
-}
-.v3-hero-map-block .mapLegend {
-  bottom: 8%;
-}
-.mapViewport > svg > rect:first-of-type {
-  opacity: 0.25;
-}
-@container (max-width:560px) {
-  .v3-hero-map-block .mapLegend {
-    position: relative;
-    bottom: auto;
-    margin: 0 0 7px;
-  }
-  .mapViewport .v3-map-ruler {
-    visibility: hidden;
-  }
-  .mapViewport .pinTag text {
-    font-size: 16px;
-  }
-}
-.v3-map-pin.active .pinTag rect {
-  stroke-width: 2.5;
-}
-.v3-map-ruler {
-  transform: translateY(-4px);
-}
-.mapToolbar,
-.mapModes,
-.mapToolbar span,
-.mapLegend,
-.mapLegend span {
+  container-type: inline-size;
+  min-width: 0;
   display: flex;
-  align-items: center;
-}
-.mapToolbar,
-.mapLegend {
-  position: absolute;
-  z-index: 1;
-  gap: 10px;
-  left: 11px;
-  right: 11px;
-  font-size: 11px;
-  font-weight: 650;
-}
-.mapToolbar {
-  justify-content: space-between;
-  top: 9px;
-  pointer-events: none;
-}
-.mapToolbar span {
-  gap: 5px;
-  color: var(--soft);
-  letter-spacing: 0.035em;
-}
-.mapToolbar svg.lucide {
-  width: 14px;
-  height: 14px;
-}
-.mapModes {
-  pointer-events: auto;
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--panel) 65%, transparent);
-  padding: 2px;
-  box-shadow: 0 1px 5px #17486f14;
-  backdrop-filter: blur(8px);
-}
-.mapModes button {
-  font-size: 11px;
-  padding: 4px 9px;
-  color: var(--soft);
-  border-radius: 7px;
-  transition:
-    background 0.25s,
-    color 0.25s;
-}
-.mapModes button[aria-pressed="true"] {
-  background: var(--panel);
-  box-shadow: 0 1px 4px #18496722;
-  color: var(--ocean-blue);
-  font-weight: 650;
-}
-.mapLegend {
-  pointer-events: none;
-  bottom: 10%;
-  justify-content: center;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  width: max-content;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--panel) 82%, transparent);
-  backdrop-filter: blur(6px);
-  padding: 4px 11px;
-  font-size: 10.5px;
-  box-shadow: 0 1px 6px #18496711;
-}
-.mapLegend span {
-  gap: 4px;
-}
-.mapLegend span:before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  background: currentColor;
-  border-radius: 50%;
-}
-.v3-map-tt-dot.status-muted {
-  background: var(--rtt-high);
-}
-@container (max-width:480px) {
-  .mapToolbar {
-    top: 5px;
-    left: 8px;
-    right: 6px;
-    font-size: 10px;
-  }
-  .mapModes button {
-    font-size: 10px;
-    padding: 3px 6px;
-  }
-  .mapLegend {
-    bottom: 5px;
-    font-size: 10px;
-    gap: 8px;
-    padding: 3px 8px;
-  }
-  .v3-map-ruler {
-    visibility: hidden;
-  }
-  .v3-world-map-canvas .v3-map-tooltip {
-    min-width: 156px;
-    max-width: 60%;
-    font-size: 10px;
-    padding: 7px;
-  }
-  .pinTag text {
-    font-size: 18px;
-  }
-  .v3-world-map-canvas .v3-map-tt-item {
-    font-size: 10px;
-  }
 }
 .v3-world-map-canvas {
   position: relative;
-  z-index: 2;
-  width: 100%;
-  aspect-ratio: 720 / 320;
-  border-radius: var(--r-inner);
-  border: 1px solid var(--border-hairline);
-  background: var(--map-ocean);
-  overflow: visible;
-  margin-top: 8px;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mapViewport {
+  margin-block: auto;
+}
+.mapViewport {
+  overflow: hidden;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 2.5%,
+    #000 97.5%,
+    transparent
+  );
+}
+.mapExpanded .mapViewport {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+/* Here it scrolls sideways, so a faded edge would hide part of it. */
+@media (max-width: 820px) {
+  .mapExpanded .mapViewport {
+    mask-image: none;
+  }
 }
 .v3-world-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 720 / 320;
+}
+.mapStage {
+  position: relative;
+}
+.mapExpanded .mapStage {
+  min-width: 760px;
+}
+.mapWorld {
+  display: block;
+  width: 100%;
+  aspect-ratio: 720 / 320;
+}
+.mapRoutes,
+.mapPins {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  aspect-ratio: 720 / 320;
-  display: block;
-  border-radius: calc(var(--r-inner) - 1px);
-  overflow: hidden;
 }
-.v3-land-path {
-  fill: var(--map-land);
-  stroke: var(--map-coast);
-  stroke-width: 0.9;
-  stroke-linejoin: round;
-  transition:
-    fill 0.25s ease,
-    stroke 0.25s ease;
+.mapRoutes {
+  pointer-events: none;
+}
+.v3-map-graticule,
+.v3-pin-radar-burst,
+.v3-pin-satellites,
+.v3-single-region-radar {
+  pointer-events: none;
+}
+.v3-map-ruler-text {
+  fill: var(--map-ruler);
+  font-family: var(--figures);
+  font-weight: 500;
 }
 .v3-map-pin {
   cursor: pointer;
   outline: none;
 }
-.v3-map-pin:focus-visible circle {
-  stroke: var(--accent);
-  stroke-width: 2;
-}
 .v3-pin-halo {
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-.v3-map-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-}
-.v3-map-footer {
-  flex-direction: column;
-  align-items: flex-start;
-}
-.v3-land-halo-path {
-  fill: none;
-  stroke: var(--map-coast-glow);
-  stroke-width: 2.8;
-  stroke-linejoin: round;
-}
-.v3-map-land-texture {
-  pointer-events: none;
-}
-.v3-map-ruler-text {
-  fill: var(--map-ruler);
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-.v3-map-land,
-.v3-map-land-halo,
-.v3-map-land-texture,
-.v3-map-graticule,
-.v3-map-arcs,
-.v3-pin-breath-ring,
-.v3-pin-radar-burst {
-  pointer-events: none;
-}
-.v3-orbital-path {
-  animation: v3ArcDashFlow 14s linear infinite;
-}
-.v3-orbital-particle {
-  filter: drop-shadow(0 0 4px var(--ocean-blue));
-  stroke: var(--panel);
-  stroke-width: 1;
-}
-.v3-pin-breath-ring {
   transform-box: fill-box;
   transform-origin: center;
-  animation: v3PinBreath 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  transition:
+    opacity 0.25s,
+    transform 0.45s var(--spring);
+}
+.v3-map-pin:is(:hover, .active, .is-hovered) .v3-pin-halo {
+  transform: scale(1.8);
+}
+.pinTag rect {
+  transition: stroke-opacity 0.25s;
+  vector-effect: non-scaling-stroke;
+}
+.v3-map-pin:is(:hover, :focus-visible, .is-hovered) .pinTag rect {
+  stroke-opacity: 1;
+}
+.v3-map-pin:focus-visible .pinTag rect {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.v3-map-pin.active .pinTag rect {
+  stroke-width: 2.2;
+}
+.pinTag text {
+  font-family: var(--figures);
+  font-variant-numeric: tabular-nums;
 }
 .v3-pin-radar-burst {
   transform-box: fill-box;
   transform-origin: center;
   animation: v3RadarBurst 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
-.v3-pin-satellites,
-.v3-single-region-radar {
-  pointer-events: none;
-}
 .v3-single-radar-wave {
   transform-box: fill-box;
   transform-origin: center;
   animation: v3SingleRadarWave 3.6s ease-out infinite;
 }
-.v3-single-radar-wave:nth-of-type(2) {
-  animation-delay: 1.2s;
-}
-.v3-single-radar-wave:nth-of-type(3) {
-  animation-delay: 2.4s;
-}
-.v3-map-tt-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.mapToolbar,
+.mapModes,
+.mapLegend,
+.mapLegend span {
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
 }
-.v3-map-tt-dot {
+.mapToolbar {
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 30px;
+  font-size: 13px;
+}
+.mapModes {
+  gap: 2px;
+}
+.mapModes button {
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--soft);
+}
+.mapModes button:hover {
+  color: var(--ink);
+}
+.mapModes button[aria-pressed="true"]:not(.mapZoom) {
+  color: var(--ink);
+  background: #ffffff14;
+}
+.mapLegend {
+  justify-content: center;
+  gap: 14px;
+  margin-top: 2px;
+  font-family: var(--figures);
+  font-size: 12px;
+  pointer-events: none;
+}
+.mapLegend span {
+  gap: 5px;
+}
+.mapLegend span::before {
+  content: "";
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--status-offline);
-  flex-shrink: 0;
-}
-.v3-map-tt-dot.is-online {
-  background: var(--status-good);
-}
-.v3-map-tt-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-primary);
-}
-.v3-map-tt-ping {
-  font-size: 12px;
-  font-weight: 650;
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-.v3-map-tt-more {
-  margin-top: 4px;
-  font-size: 12px;
-  color: var(--text-muted);
+  background: currentColor;
 }
 .v3-map-tooltip {
   position: absolute;
   z-index: 40;
-  background: var(--v3-surface-elevated, var(--surface-solid, #ffffff));
-  border: 1px solid
-    var(--v3-border-strong, var(--border-strong, rgba(128, 128, 128, 0.28)));
-  box-shadow:
-    0 10px 28px #0000002e,
-    0 2px 6px #00000014;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  pointer-events: none;
-  color: var(--text-primary);
-  font-size: 12px;
-  line-height: 1.35;
-  min-width: 196px;
+  min-width: 186px;
   max-width: 248px;
-  padding: 10px 12px;
-  border-radius: var(--r-inner);
+  padding: 11px 13px;
+  border-radius: 11px;
+  color: var(--ink);
+  background: #222528f5;
+  box-shadow:
+    inset 0 1px 0 #ffffff1f,
+    0 0 0 1px #0007,
+    0 14px 34px #0009;
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+  animation: tipIn 0.24s var(--ease);
 }
-.v3-map-tt-head {
+@keyframes tipIn {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+.v3-map-tt-head,
+.v3-map-tt-avg,
+.v3-map-tt-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
 }
-.v3-map-tt-title {
-  font-weight: 700;
-  font-size: 12.5px;
-  color: var(--text-primary);
-  flex: 1 1 auto;
+.v3-map-tt-head > span:first-child {
+  display: none;
+}
+.v3-map-tt-title,
+.v3-map-tt-name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.v3-map-tt-count {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--accent);
-  flex-shrink: 0;
+.v3-map-tt-count,
+.v3-map-tt-more {
+  color: var(--soft);
   white-space: nowrap;
 }
 .v3-map-tt-avg {
-  font-size: 12px;
-  color: var(--text-secondary);
-  border-bottom: 1px solid var(--v3-border-soft, var(--border-subtle));
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 7px;
+  margin: 5px 0 7px;
   padding-bottom: 6px;
+  color: var(--soft);
+  box-shadow: 0 1px 0 #ffffff1a;
 }
-.v3-map-tt-item {
-  display: flex;
-  align-items: center;
-  font-size: 12px;
-  gap: 7px;
+.v3-map-tt-list {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.v3-map-tt-dot.is-online,
-.v3-map-tt-dot.status-good {
-  background: var(--status-good);
+.v3-map-tt-ping {
+  font-family: var(--figures);
+  font-weight: 600;
 }
-@keyframes v3ArcDashFlow {
-  0% {
-    stroke-dashoffset: 0;
-  }
-  to {
-    stroke-dashoffset: -44;
-  }
+.v3-map-tt-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rtt-high);
 }
-@keyframes v3PinBreath {
-  0% {
-    transform: scale(0.75);
-    opacity: 0.72;
-  }
-  70% {
-    transform: scale(2.15);
-    opacity: 0;
-  }
-  to {
-    transform: scale(2.15);
-    opacity: 0;
+.v3-map-tt-dot.is-online {
+  background: var(--rtt-low);
+}
+@container (max-width: 560px) {
+  .v3-map-ruler {
+    visibility: hidden;
   }
 }
 @keyframes v3RadarBurst {
   0% {
     transform: scale(0.5);
     opacity: 0.92;
-    stroke-width: 2;
   }
   to {
     transform: scale(3.4);
     opacity: 0;
-    stroke-width: 0.4;
   }
 }
 @keyframes v3SingleRadarWave {

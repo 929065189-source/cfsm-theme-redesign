@@ -1,6 +1,5 @@
 <script setup>
 import { ref, computed, watch } from "vue";
-import { Activity, ChartColumn } from "lucide-vue-next";
 import {
   numeric,
   clock,
@@ -11,6 +10,7 @@ import {
   lossText,
 } from "./metrics.js";
 import { traceWindow, windows } from "./windows.js";
+import Roll from "./Roll.vue";
 const props = defineProps({
   s: Object,
   field: String,
@@ -64,8 +64,8 @@ const peak = computed(() =>
     ...lines.value.flatMap((l) => l.samples.map((b) => b.v)).filter(numeric),
   ),
 );
-const x = (i) => 5 + i * 10;
-const y = (v) => 18 - (15 * v) / peak.value;
+// Zero loss keeps a visible base line, so it never looks like a missing sample.
+const lossHeight = (v) => (v ? 24 + (76 * v) / peak.value : 16) + "%";
 function pick(l, i) {
   if (l.samples.length)
     inspect.value = { k: l.k, i: Math.max(0, Math.min(l.samples.length - 1, i)) };
@@ -78,19 +78,35 @@ const selected = (l) =>
   inspect.value?.k === l.k ? l.samples[inspect.value.i] : null;
 const time = (t) =>
   `${new Date(t).getMonth() + 1}/${new Date(t).getDate()} ${clock(t).slice(0, 5)}`;
-const localLabel = computed(() => {
-  if (props.stats?.error) return tr("历史读取失败", "History unavailable");
-  if (!props.stats?.[period.value]) return tr("读取历史中…", "Loading…");
-  if (!lines.value.length) return "";
+// What the history covers. Narrow cards drop the source and keep the count.
+const coverage = computed(() => {
+  if (props.stats?.error)
+    return { text: tr("历史读取失败", "History unavailable") };
+  if (!props.stats?.[period.value])
+    return { text: tr("读取历史中…", "Loading…") };
+  if (!lines.value.length) return null;
   const bins = lines.value.map((l) => stat(l.k, period.value)?.coverage || 0);
   const min = Math.min(...bins),
     max = Math.max(...bins);
   const n = min === max ? min : `${min}–${max}`;
-  if (min === 24 && !(period.value === 48 && props.stats.local)) return "";
+  if (min === 24 && !(period.value === 48 && props.stats.local)) return null;
   const source = props.stats.persisted
     ? tr("本机", "Local")
     : tr("覆盖", "Coverage");
-  return `${source} · ${n}/24 ${tr("时段", "bins")}`;
+  return {
+    source,
+    text: `${n}/24`,
+    hint:
+      props.stats.locked && period.value === 48
+        ? tr(
+            "远端 48h 需登录，使用本地公开采样",
+            "48h requires sign-in. Using local readings.",
+          )
+        : tr(
+            `${source} · ${n}/24 时段有采样`,
+            `${source} · ${n}/24 periods have samples`,
+          ),
+  };
 });
 </script>
 <template>
@@ -103,18 +119,25 @@ const localLabel = computed(() => {
     @click.stop
   >
     <div class="metricTitle">
-      <component :is="ping ? Activity : ChartColumn" />{{ title
-      }}<small v-if="ping">ms</small>
+      <h4>{{ title }}<small v-if="ping">ms</small></h4>
+      <small
+        v-if="visible && coverage"
+        class="coverage"
+        :title="coverage.hint"
+        ><span v-if="coverage.source">{{ coverage.source }}</span
+        >{{ coverage.text }}</small
+      >
       <button
         v-if="detail"
-        :class="{ chosen: !active }"
+        class="chip"
+        :aria-pressed="!active"
         @click="emit('choose', '')"
       >
         {{ tr("全部线路", "All") }}
       </button>
       <button
         v-if="visible"
-        class="periodToggle"
+        class="chip periodToggle"
         :title="
           tr(
             `切换到 ${period === 6 ? 48 : 6} 小时历史`,
@@ -124,357 +147,363 @@ const localLabel = computed(() => {
         :aria-label="`${title} ${period}h · ${tr('切换时段', 'Switch period')}`"
         @click="select(period === 6 ? 48 : 6)"
       >
-        {{ period }}h<span aria-hidden="true">⇄</span>
+        <Roll :text="period + 'h'" /><span aria-hidden="true">⇄</span>
       </button>
     </div>
-    <div class="metricRows">
-      <div
-        v-for="l in lines"
-        :key="l.k"
-        :data-line="l.k"
-        class="metricLine"
-        :class="[
-          'm' + l.level,
-          {
-            picked: active === l.k,
-            impaired: !ping && s.online && s.signal.carriers.includes(l.k),
-          },
-        ]"
-      >
-        <button
-          class="routeLabel"
-          :aria-pressed="detail ? active === l.k : undefined"
-          :title="netName(l.k)"
-          @click="emit('choose', l.k, period)"
-        >
-          <span>{{ netName(l.k) }}</span>
-          <b :style="{ color: color(l.value) }">{{ fmt(l.value) }}</b>
-        </button>
-        <button
-          class="trace"
-          v-if="visible"
-          :aria-label="`${title} · ${netName(l.k)} · ${period}h ${tr('历史', 'history')}`"
-          @pointermove="move($event, l)"
-          @pointerdown="move($event, l)"
-          @pointerleave="inspect = null"
-          @focus="!selected(l) && pick(l, l.samples.length - 1)"
-          @blur="inspect = null"
-          @keydown.left.prevent="pick(l, (inspect?.i ?? l.samples.length - 1) - 1)"
-          @keydown.right.prevent="pick(l, (inspect?.i ?? l.samples.length - 1) + 1)"
-          @click="!$event.detail && emit('choose', l.k, period)"
-        >
-          <template v-if="ping">
-            <i
-              v-for="(b, i) in l.samples"
-              :key="i"
-              class="latencyCell"
-              :class="{ valid: numeric(b.v), timeout: b.timeout, here: selected(l) === b }"
-              aria-hidden="true"
-            ></i>
-          </template>
-          <svg
-            v-else
-            :viewBox="`0.8 0 ${Math.max(1, l.samples.length) * 10 - 1.6} 22`"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path :d="`M0 18H${Math.max(1, l.samples.length) * 10}`" stroke="var(--line)" stroke-dasharray="4 3" />
-            <g v-for="(b, i) in l.samples" :key="i">
-              <rect
-                v-if="selected(l) === b"
-                :x="x(i) - 5"
-                width="10"
-                height="22"
-                fill="var(--ink)"
-                opacity=".14"
-              />
-              <rect
-                v-if="!numeric(b.v) && !b.timeout"
-                :x="x(i) - 4.2"
-                y="14" width="8.4" height="5" rx="1.4"
-                fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"
-              />
-              <path
-                v-if="b.timeout"
-                :d="`M${x(i)} 2v17`"
-                stroke="var(--timeout)"
-                stroke-width="2"
-                stroke-dasharray="3 2"
-              />
-              <rect
-                v-if="numeric(b.v)"
-                :x="x(i) - 4.2"
-                :y="b.v ? y(b.v) - 2 : 16"
-                width="8.4"
-                :height="b.v ? 21 - y(b.v) : 3"
-                rx="1.6"
-                :fill="color(b.v)"
-              />
-            </g>
-          </svg>
-          <span class="metricTip" v-if="selected(l)"
-            >{{ time(selected(l).ts) }} ·
-            <strong :style="{ color: color(selected(l).v) }"
-              >{{ fmt(selected(l).v)
-              }}{{ ping && numeric(selected(l).v) ? " ms" : "" }}</strong
-            ><br />{{ selected(l).n }} {{ tr("有效", "valid") }} ·
-            {{ selected(l).timeout }} {{ tr("超时", "timeouts") }}</span
-          >
-        </button>
-      </div>
-    </div>
-    <small
-      class="coverage"
-      v-if="visible && localLabel"
-      :title="
-        period === 48 && stats?.locked
-          ? tr(
-              '远端 48h 需登录，使用本地公开采样',
-              '48h requires sign-in. Using local readings.',
-            )
-          : ''
-      "
-      >{{ localLabel }}</small
+    <div
+      v-for="l in lines"
+      :key="l.k"
+      :data-line="l.k"
+      class="metricLine"
+      :class="[
+        'm' + l.level,
+        {
+          picked: active === l.k,
+          impaired: !ping && s.online && s.signal.carriers.includes(l.k),
+        },
+      ]"
     >
+      <button
+        class="routeLabel"
+        :aria-pressed="detail ? active === l.k : undefined"
+        :title="netName(l.k)"
+        @click="emit('choose', l.k, period)"
+      >
+        {{ netName(l.k) }}
+      </button>
+      <button
+        v-if="visible"
+        class="trace"
+        :style="{ '--n': l.samples.length }"
+        :aria-label="`${title} · ${netName(l.k)} · ${period}h ${tr('历史', 'history')}`"
+        @pointermove="move($event, l)"
+        @pointerdown="move($event, l)"
+        @pointerleave="inspect = null"
+        @focus="!selected(l) && pick(l, l.samples.length - 1)"
+        @blur="inspect = null"
+        @keydown.left.prevent="pick(l, (inspect?.i ?? l.samples.length - 1) - 1)"
+        @keydown.right.prevent="pick(l, (inspect?.i ?? l.samples.length - 1) + 1)"
+        @click="!$event.detail && emit('choose', l.k, period)"
+      >
+        <i
+          v-for="(b, i) in l.samples"
+          :key="period + '-' + i"
+          class="cell"
+          :class="{
+            valid: numeric(b.v),
+            timeout: b.timeout && !numeric(b.v),
+            mixed: b.timeout && numeric(b.v),
+            here: selected(l) === b,
+          }"
+          :style="{
+            '--i': i,
+            '--h': ping || !numeric(b.v) ? null : lossHeight(b.v),
+            '--c': ping || !numeric(b.v) ? null : color(b.v),
+          }"
+          aria-hidden="true"
+        ></i>
+        <span v-if="selected(l)" class="metricTip"
+          >{{ time(selected(l).ts) }} ·
+          <strong :style="{ color: color(selected(l).v) }"
+            >{{ fmt(selected(l).v)
+            }}{{ ping && numeric(selected(l).v) ? " ms" : "" }}</strong
+          ><br />{{ selected(l).n }} {{ tr("有效", "valid") }} ·
+          {{ selected(l).timeout }} {{ tr("超时", "timeouts") }}</span
+        >
+      </button>
+      <b class="lineValue" :style="{ color: color(l.value) }"
+        ><Roll :text="fmt(l.value)" :value="l.value ?? undefined"
+      /></b>
+    </div>
   </section>
 </template>
 <style>
-.unit .connections,
+.connections,
 .detailMetrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
+  gap: 0 26px;
+}
+.connections > * + *,
+.detailMetrics > * + * {
+  position: relative;
+}
+/* A groove milled between the two gauges. */
+.connections > * + *::before,
+.detailMetrics > * + *::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 2px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--groove);
+  box-shadow: 1px 0 0 var(--lip);
+}
+/* Every line shares the same three columns, so the traces start together. */
+.metricPanel {
+  display: grid;
+  grid-template-columns: minmax(28px, max-content) minmax(0, 1fr) 46px;
+  column-gap: 8px;
   align-content: start;
   min-width: 0;
 }
-.metricPanel {
-  --chart: var(--ocean-blue);
-  min-width: 0;
-  border-radius: 12px;
-  padding: 8px 9px;
-  background: color-mix(in srgb, var(--chart) 4%, var(--panel));
-  border: 1px solid color-mix(in srgb, var(--chart) 13%, var(--panel));
-  container-type: inline-size;
-}
-.metricPanel.loss {
-  --chart: var(--green);
+.metricTitle,
+.metricLine {
+  grid-column: 1 / -1;
 }
 .metricTitle {
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 650;
-  min-height: 20px;
-  margin-bottom: 4px;
-  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 26px;
+  margin-bottom: 3px;
 }
-.metricTitle svg {
-  color: var(--chart);
+.metricTitle h4 {
+  margin-right: auto;
+  font-size: 13px;
+  white-space: nowrap;
 }
-.metricTitle small,
-.metricTitle button,
-.metricPanel .coverage {
-  font-size: 10px;
+.metricTitle h4 small {
+  margin-left: 4px;
   color: var(--soft);
   font-weight: 500;
 }
-.metricTitle button {
-  margin-left: auto;
-  border-radius: 6px;
-  padding: 4px;
-}
-.metricTitle button + button {
-  margin-left: 0;
-}
-.metricPanel .periodToggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
-  min-height: 23px;
+.coverage {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  transition: background 0.18s;
+  font-size: 11px;
+  color: var(--soft);
 }
-.metricPanel .periodToggle:hover,
-.metricPanel .periodToggle:focus-visible {
-  background: color-mix(in srgb, var(--chart) 21%, transparent);
+.coverage span {
+  margin-right: 0.3em;
 }
-.metricTitle .periodToggle {
-  padding: 3px 7px;
-  background: color-mix(in srgb, var(--chart) 12%, transparent);
-  color: var(--chart);
-  font-weight: 700;
+.chip {
+  flex: none;
+  min-height: 24px;
+  padding: 0 8px;
+  gap: 3px;
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--soft);
+  box-shadow: inset 0 0 0 0.75px var(--line);
+  transition:
+    color 0.25s,
+    background 0.25s;
+}
+.chip:hover {
+  color: var(--ink);
+  background: var(--slot);
+}
+.chip[aria-pressed="true"] {
+  color: var(--accent);
+}
+.periodToggle span[aria-hidden] {
+  transition: rotate 0.4s var(--spring);
+}
+.periodToggle:hover > span[aria-hidden]:last-child {
+  rotate: 180deg;
 }
 .metricLine {
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 24px;
   border-radius: 6px;
-  padding-top: 2px;
-  position: relative;
+  transition: background 0.2s;
 }
 .metricLine:hover,
 .metricLine.picked {
-  background: color-mix(in srgb, var(--chart) 12%, transparent);
+  background: var(--slot);
 }
 .metricLine:focus-within,
 .metricLine:hover {
+  position: relative;
   z-index: 3;
 }
-.metricPanel .routeLabel {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 19px;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  padding: 0;
-}
-.metricPanel .routeLabel span {
-  white-space: nowrap;
+.routeLabel {
+  display: block;
+  max-width: 66px;
+  min-height: 24px;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.metricLine b {
-  font-size: inherit;
-  font-weight: 700;
   white-space: nowrap;
-  letter-spacing: -0.02em;
+  text-align: left;
+  font-size: 12px;
+  color: var(--soft);
 }
-.metricPanel .trace {
-  display: block;
+.impaired .routeLabel {
+  color: var(--signal);
+  font-weight: 700;
+}
+.lineValue {
+  text-align: right;
+  font-size: 15px;
+  white-space: nowrap;
+  transition: color 0.3s;
+}
+.trace {
   position: relative;
-  height: 16px;
+  display: flex;
+  align-items: flex-end;
+  gap: 1.5px;
   width: 100%;
+  height: 24px;
+  padding: 5px 0;
   cursor: crosshair;
   touch-action: pan-y;
-  padding: 0;
 }
-.trace svg {
-  display: block;
-  width: 100%;
+.trace:active {
+  transform: none;
+}
+.cell {
+  flex: 1;
+  min-width: 0;
+  max-width: 22px;
   height: 100%;
-  overflow: visible;
-}
-.metricPanel.ping .trace {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: clamp(1px, 0.65cqi, 3px);
-  grid-template-rows: 100%;
-  place-items: center;
-}
-.latencyCell {
-  width: 100%;
-  aspect-ratio: 1;
-  max-height: 12px;
   border-radius: 1.5px;
-  background: transparent;
-  transition: filter 0.2s;
-}
-.tableMode .latencyCell {
-  max-height: 9px;
-}
-.latencyCell:not(.valid):not(.timeout) {
   box-shadow: inset 0 0 0 1px var(--line);
+  transform-origin: bottom;
+  transition:
+    height 0.5s var(--spring),
+    background 0.3s,
+    transform 0.2s;
 }
-.latencyCell.valid {
-  background: var(--rtt-low);
+/* Whole pixels, or some cells come out thicker than their neighbours. */
+@supports (width: round(1.5px, 1px)) {
+  .trace.trace {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .cell {
+    flex: 0 1 auto;
+    width: max(
+      2px,
+      round((100% - (var(--n) - 1) * var(--cell-gap, 1.5px)) / var(--n), 1px)
+    );
+  }
+  .picker .trace {
+    --cell-gap: 3px;
+  }
 }
-.latencyCell.timeout {
+.app:not(.quiet) .cell {
+  animation: cellIn 0.42s calc(var(--i) * 13ms) backwards var(--ease);
+}
+@keyframes cellIn {
+  from {
+    opacity: 0;
+    transform: scaleY(0.1);
+  }
+}
+/* A response is a square: it happened or it did not. Loss is a height. */
+.ping .trace {
+  align-items: center;
+}
+.ping .cell {
+  height: 8px;
+}
+.picker.ping .cell {
+  height: 15px;
+}
+.cell.valid {
+  background: color-mix(in srgb, var(--rtt-low) 82%, var(--plate));
+  box-shadow: none;
+}
+.cell.timeout,
+.ping .cell.mixed {
   background: var(--rtt-high);
+  box-shadow: none;
 }
-.latencyCell.here {
-  outline: 1px solid var(--ink);
-  filter: brightness(0.85);
+.loss .cell.valid {
+  height: var(--h);
+  background: var(--c);
+}
+.loss .cell.mixed {
+  box-shadow: 0 -3px 0 -1px var(--rtt-high);
+}
+.loss .cell.timeout {
+  background: repeating-linear-gradient(
+    var(--rtt-high) 0 2px,
+    transparent 2px 4px
+  );
+}
+.cell.here {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 1px;
 }
 .metricTip {
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% - 1px);
   left: 50%;
-  transform: translateX(-50%);
-  border-radius: 7px;
-  padding: 5px 7px;
+  translate: -50%;
+  padding: 6px 9px;
+  border-radius: 8px;
   color: var(--ink);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: 0 4px 14px #102a4226;
-  font-size: 10px;
+  background: var(--float);
+  box-shadow: var(--floating);
+  font-size: 12px;
+  line-height: 1.5;
   white-space: nowrap;
   pointer-events: none;
   z-index: 4;
 }
-.metricPanel .coverage {
-  display: block;
-  text-align: right;
-  margin-top: 4px;
-}
-.detailMetrics {
-  margin-bottom: 14px;
-}
-.metricPanel.picker {
-  padding: 12px 15px;
-}
-.picker .trace {
-  height: 23px;
-}
-.picker .routeLabel,
-.picker .metricTitle {
+.picker .metricTitle h4,
+.picker .routeLabel {
   font-size: 13px;
 }
-.picker .metricTitle button {
-  font-size: 12px;
+.picker.metricPanel {
+  grid-template-columns: minmax(36px, max-content) minmax(0, 1fr) 58px;
+  column-gap: 12px;
 }
-.tableMode .connections {
-  grid-template-columns: 1fr;
-  gap: 5px;
+.picker .metricLine {
+  min-height: 32px;
 }
-.tableMode .metricPanel {
-  padding: 5px 8px;
+.picker .trace {
+  gap: 3px;
 }
-.tableMode .trace {
-  height: 11px;
+.picker .routeLabel {
+  max-width: 120px;
 }
-@container (max-width:185px) {
-  .metricPanel .routeLabel {
-    font-size: 10px;
+.picker .trace {
+  height: 32px;
+}
+.picker .lineValue {
+  font-size: 20px;
+}
+@container unit (max-width: 385px) {
+  .metricPanel {
+    grid-template-columns: minmax(26px, max-content) minmax(0, 1fr) 41px;
+    column-gap: 6px;
   }
-  .metricTitle {
-    font-size: 11px;
+  .routeLabel {
+    max-width: 48px;
   }
-  .metricTitle svg {
+  .trace {
+    gap: 1px;
+  }
+  .coverage span {
     display: none;
   }
-  .metricLine b {
-    letter-spacing: -0.055em;
+  .metricTitle {
+    gap: 4px;
+  }
+  .metricTitle h4 {
+    font-size: 12px;
+    letter-spacing: -0.01em;
+  }
+  .metricTitle .chip {
+    padding: 0 6px;
   }
 }
-@container (max-width:365px) {
-  .unit .connections {
-    gap: 6px;
-  }
-  .unit .metricPanel {
-    padding: 6px;
-  }
-}
-@container (max-width:325px) {
-  .unit .connections {
+@media (max-width: 560px) {
+  .detailMetrics.plate {
     grid-template-columns: 1fr;
+    gap: 18px;
   }
-}
-@media (max-width: 740px) {
-  .detailMetrics {
-    gap: 7px;
-  }
-  .metricPanel.picker {
-    padding: 8px;
-  }
-  .picker .metricTitle button {
-    font-size: 10px;
-  }
-}
-@media (max-width: 395px) {
-  .detailMetrics {
-    grid-template-columns: 1fr;
+  .detailMetrics > * + *::before {
+    display: none;
   }
 }
 </style>

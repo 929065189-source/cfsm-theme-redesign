@@ -180,8 +180,14 @@ function draw() {
   fields.value.forEach((k, j) => {
     if (numeric(point.value[k])) dot(at, y(point.value[k]), colors[j], 3);
   });
-  if (marker.value)
-    marker.value.style.transform = `translateX(${at}px) translateX(-${(100 * at) / w}%)`;
+  // Beside the line, so the curve at the line stays in sight. It changes sides
+  // where it would leave the chart.
+  const tip = marker.value;
+  if (!tip) return;
+  const wide = tip.offsetWidth,
+    right = at + 9,
+    left = right + wide <= w ? right : Math.max(0, at - 9 - wide);
+  tip.style.transform = `translateX(${left}px)`;
 }
 function advance(dt) {
   if (!visible || props.quiet) return false;
@@ -312,9 +318,12 @@ function reset() {
       <span v-if="samples.length < 2" class="flowWait">{{
         en ? "Waiting for next sample" : "等待下一次采样"
       }}</span>
-      <small v-show="reading" ref="marker" class="flowTime">{{
-        clock(point.timestamp)
-      }}</small>
+      <div v-show="reading" ref="marker" class="flowTip" aria-hidden="true">
+        <time>{{ clock(point.timestamp) }}</time>
+        <span v-for="(k, i) in fields" :key="k" :class="'series' + i"
+          >{{ names[i] }}<b>{{ size(point[k], true) }}</b></span
+        >
+      </div>
     </div>
   </div>
 </template>
@@ -374,18 +383,35 @@ function reset() {
   height: 100%;
   mask-image: linear-gradient(90deg, transparent, #000 16%);
 }
-.flowTime {
+.flowTip {
   position: absolute;
+  z-index: 3;
   left: 0;
-  top: -19px;
-  padding: 1px 6px;
-  border-radius: 5px;
-  color: var(--plate);
-  background: var(--ink);
-  font-family: var(--figures);
+  /* A low chart is no taller than this, so it grows upwards, over the two
+     readings it repeats and not over the totals below. */
+  bottom: -5px;
+  display: grid;
+  min-width: 112px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  color: var(--soft);
+  background: #1d2023f2;
+  box-shadow:
+    inset 0 0 0 1px #ffffff1f,
+    0 6px 16px -4px #000000b3;
   font-size: 12px;
-  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
   pointer-events: none;
+}
+.flowTip span {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.flowTip b {
+  color: var(--ink);
+  font-weight: 600;
 }
 .flowWait {
   position: absolute;
@@ -402,6 +428,9 @@ function reset() {
 .largeFlow .flowGraph {
   height: 104px;
   margin-top: 8px;
+}
+.largeFlow .flowTip {
+  bottom: calc(50% - 29px);
 }
 .diskFlow .flowLabels b {
   font-size: 18px;
